@@ -1,4 +1,4 @@
-# Blue Jay
+# ![Blue Jay](docs/blue-jay-banner.png)
 
 Build a Vue viewer with a public landing page, account controls, guided Chat
 and a local studio for making and comparing changes. **Fieldnotes** is the
