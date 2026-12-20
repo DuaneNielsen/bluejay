@@ -1,9 +1,57 @@
-# ![Blue Jay](docs/blue-jay-banner.png)
+# [![Blue Jay](docs/blue-jay-banner.png)](https://github.com/user-attachments/assets/c2b544ab-90a2-4319-9861-372fc1809bce "Watch the Blue Jay demo")
 
 Build a Vue viewer with a public landing page, account controls, guided Chat
 and a local studio for making and comparing changes. **Fieldnotes** is the
 working reference app. Its sample coastal bird survey has a public summary,
 private sightings and a read-only MCP tool.
+
+## Demo
+
+Watch a token usage table turn into a pie chart in Theorycraft Studio.
+At **0:46**, follow a message from the chat bubble to the coding agent and back.
+
+https://github.com/user-attachments/assets/c2b544ab-90a2-4319-9861-372fc1809bce
+
+<details>
+<summary>Read the transcript (1:13)</summary>
+
+**0:00 · Editing a live dashboard**
+
+This is Blue Jay. This is the workflow that I'm using for front-end
+development at the moment.
+
+Hey Astra, I like the totals per question you've got here, but I think it
+makes more sense to show the token consumption per question in a pie chart.
+So can you change this to a pie chart for me, please?
+
+**0:20 · Page context and selection**
+
+The context is automatically built from the page that you're looking at.
+
+*Two minutes later, the agent replies. The dashboard refreshes with a pie
+chart and a “Show details” control.*
+
+So all the screen elements, when they're coded and written up, are designed
+to be updated specifically in place. I found this workflow to be super
+useful because I can just sort of point at things on the user interface
+and then just go into the developer chat and just change them.
+So it's a nice, smooth workflow.
+
+*Shift-click selects the chart for the next message.*
+
+**0:46 · How the chat bubble works**
+
+How is this chat bubble working? I'm not using API access. I'm using a
+subscription. I chose to implement it through a Herdr relay. When I enter
+a chat message in there, essentially this gets sent as a Herdr message.
+
+*The agent receives “hello from Duane” along with the Tokens page name.*
+
+There it is. [laughs] This is what he uses to figure out what page I'm on.
+The way I designed the architecture, it's pluggable, so you can plug it into
+anything you want, really.
+
+</details>
 
 ## Run
 
