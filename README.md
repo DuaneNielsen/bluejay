@@ -1,4 +1,4 @@
-# [![Blue Jay](docs/blue-jay-banner.png)](https://github.com/user-attachments/assets/c2b544ab-90a2-4319-9861-372fc1809bce "Watch the Blue Jay demo")
+# [![Blue Jay](docs/blue-jay-banner.png)](https://github.com/user-attachments/assets/39f32fbb-85b5-44fa-8a96-fc51f53df07c "Watch the Blue Jay demo")
 
 Build a Vue viewer with a public landing page, account controls, guided Chat
 and a local studio for making and comparing changes. **Fieldnotes** is the
@@ -10,10 +10,10 @@ private sightings and a read-only MCP tool.
 Watch a token usage table turn into a pie chart in Theorycraft Studio.
 At **0:46**, follow a message from the chat bubble to the coding agent and back.
 
-https://github.com/user-attachments/assets/c2b544ab-90a2-4319-9861-372fc1809bce
+https://github.com/user-attachments/assets/39f32fbb-85b5-44fa-8a96-fc51f53df07c
 
 <details>
-<summary>Read the transcript (1:13)</summary>
+<summary>Read the transcript</summary>
 
 **0:00 · Editing a live dashboard**
 
@@ -50,6 +50,14 @@ a chat message in there, essentially this gets sent as a Herdr message.
 There it is. [laughs] This is what he uses to figure out what page I'm on.
 The way I designed the architecture, it's pluggable, so you can plug it into
 anything you want, really.
+
+**1:11 · What would you change?**
+
+And that is how I use Blue Jay. What would you change on your dashboard?
+Point at it and give it a go!
+
+*The original table and the finished pie chart appear side by side.
+The pointer selects the chart.*
 
 </details>
 
