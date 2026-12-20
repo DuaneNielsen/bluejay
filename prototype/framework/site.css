@@ -1,0 +1,50 @@
+@import "./palette.css";
+:root { --accent:var(--bj-accent); --muted:var(--bj-muted); --line:var(--bj-line); background:var(--bj-page); color:var(--bj-ink) }
+.bj-site {
+  header { background:white; border-bottom:1px solid var(--line) }
+  nav, main { width:min(940px, 100% - 32px); margin:auto }
+  header > nav { position:relative }
+  nav { display:flex; gap:clamp(10px,3vw,30px); align-items:center; min-height:76px }
+  .brand { display:flex; align-items:center; gap:9px; font-size:clamp(17px,3vw,23px); letter-spacing:-.04em; margin-right:auto }
+  .brand span { font-size:30px }
+  main { padding:clamp(22px,5vw,56px) 0 112px }
+  details { position:relative }
+  summary { display:grid; place-items:center; width:42px; height:42px; border-radius:50%; background:#d5ede6; color:#124f49; font-weight:700; cursor:pointer }
+  .menu { position:absolute; z-index:3; top:52px; right:0; width:245px; background:white; padding:19px; box-shadow:0 12px 35px #17383a21; border:1px solid var(--line); border-radius:15px }
+  .menu a { display:block; padding:10px 0 }
+  .menu small { margin-bottom:10px; padding-bottom:14px; border-bottom:1px solid var(--line) }
+  small { display:block; color:var(--muted); font-size:14px }
+  .panel { max-width:700px; margin:auto; padding:clamp(20px,4vw,42px); background:white; border:1px solid var(--line); border-radius:18px }
+  .narrow { max-width:470px }
+  h1 { margin:10px 0 20px; font-size:clamp(26px,4vw,34px); line-height:1.15; letter-spacing:-.04em }
+  h2 { margin:26px 0 10px; font-size:19px }
+  button, .primary { display:inline-block; background:#e2efec; border:0; padding:11px 16px; color:var(--accent); font:inherit; font-weight:650; border-radius:10px; cursor:pointer }
+  .primary { color:white; background:var(--accent) }
+  button:hover,.primary:hover { filter:brightness(.94); text-decoration:none }
+  button:disabled { opacity:.5; cursor:default }
+  .demo { padding:16px; margin:18px 0; border-radius:12px; background:#f3f7f6 }
+  .demo button { margin-right:6px }
+  label { display:block; font-weight:600 }
+  input { display:block; font:inherit; font-weight:400; margin:6px 0 16px; border:1px solid #a9c2be; width:100%; padding:11px; border-radius:9px }
+  pre { white-space:pre-wrap; overflow-wrap:anywhere; padding:16px; background:#143737; color:#e1f8f4; line-height:1.8; border-radius:12px }
+  .row { display:flex; gap:10px; justify-content:space-between; align-items:center; padding:16px 0; border-top:1px solid var(--line); overflow-wrap:anywhere }
+  [role=alert] { color:#9c331a }
+  @media(max-width:420px) { nav { font-size:13px } .brand span { display:none } nav .primary { padding:9px } }
+}
+.bj-site {
+  nav { flex-wrap:wrap; padding-block:12px }
+  nav .signup { white-space:nowrap }
+  .panel { overflow-wrap:anywhere }
+  .demo h2 { margin-top:6px }
+  .demo button { margin-bottom:6px }
+  .menu { max-width:calc(100vw - 32px); overflow-wrap:anywhere }
+  @media(max-width:600px) {
+    nav { gap:10px 20px }
+    nav > a[href="#mcp"] { order:1 }
+    .brand { flex-basis:40% }
+    .demo { padding:12px }
+  }
+}
+
+.bj-site header[data-picked]::after { top:0; right:50%; border-radius:0 0 6px 6px; pointer-events:none }
+.bj-site .brand[data-picked]::after { top:-16px; font:600 11px/1.2 system-ui; letter-spacing:normal }

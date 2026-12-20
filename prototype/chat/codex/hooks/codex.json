@@ -1,0 +1,6 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [{"hooks":[{"type":"command","command":"python3 \"$PLUGIN_ROOT/hooks/reply.py\"","timeout":3}]}],
+    "Stop": [{"hooks":[{"type":"command","command":"python3 \"$PLUGIN_ROOT/hooks/reply.py\"","timeout":4}]}]
+  }
+}

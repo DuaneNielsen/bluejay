@@ -1,0 +1,301 @@
+# Point at a widget and iterate in Chrome
+
+From `prototype`, use Node 24 and run `npm ci`.
+Start one or both previews in separate terminals.
+
+| Command | URL | Editable files |
+| --- | --- | --- |
+| `npm run dev` | http://127.0.0.1:17420/ | `example/` |
+| `npm run cards` | http://127.0.0.1:17421/ | `dist/relay-cards/` |
+
+Tile the windows. Both share sample stations. The cards chart shows page load time,
+the table chart shows network latency. Shift-click a panel heading, chart or station, then tell your agent “make this bigger.” Escape clears the outline.
+A regular click still follows links. Save a component or CSS file and Vite
+updates the open preview. No build, service worker, portal, or backend needed.
+
+The cards command copies the example once and appends `studio/cards.css`.
+Restarting preserves edits. **The copy is disposable and ignored by Git.**
+Move changes you want to keep back to the tracked example before cleaning
+build output. Both versions share the viewer adapter and base CSS. Use
+separate worktrees and different ports for independent framework changes.
+
+## Agent controls
+
+Run these from the prototype directory. Read the selection after the user
+points. The browser sends no chat message. Use the returned browser ID to
+present a change in that window. A reload or reconnect assigns a new ID.
+
+```sh
+npm run view
+PORT=17421 npm run view
+npm run view -- <browser-id> stations oslo
+npm run view -- <browser-id> overview latency
+```
+
+Each server also exposes the three navigation tools at
+`/mcp`. Use `describe_navigation` with a browser ID to read the page list,
+available widget IDs, selected label and source file. `inspect_location`
+reads the current page and selection. `navigate` accepts a browser ID and
+an address such as `{"plugin":"relay","page":"stations","selected":"oslo"}`.
+The active browser confirms the result. Navigation scrolls the target into
+view and outlines it. Keep this local development server on loopback.
+
+## Show an interaction
+
+A walkthrough invitation includes its own **Start walkthrough** button in the
+agent message. Click it to play that specific walkthrough in this window.
+The same button replays the steps. Receiving a message leaves the page alone.
+To send one, append the steps to the chat reply command.
+
+```sh
+printf '%s' 'Why did the photo appear so late?' | PORT=17421 npm run chat -- REQUEST_ID --tour 'The missing photo' 'load-1/image=Check when the image started.' 'load-1/api=The API supplied its URL.'
+```
+
+For a direct MCP or hook reply, end the message with a fenced `bluejay-tour`
+JSON block containing `title` and `steps`. The viewer validates the attachment
+and displays the invitation as a button. Each step contains `page`, `label`
+and optionally `selected`.
+
+For the built-in example, open **Chat** and select **Walk me through** in the
+welcome message at the top. The table preview compares
+stations. Cards investigates a slow checkout. Chat itself becomes the caption.
+Type a question and press Enter to talk without leaving the current step.
+Use **Next** to advance. **Chat** in the header opens the full conversation
+and pauses the tour. The six-dot grip moves the bubble with a drag or the
+arrow keys. Double-click the grip or press Enter on it to reset placement.
+
+Drag the diagonal lines in the top-left corner or focus them and use the
+arrow keys to resize around the bottom-right corner. Double-click the lines
+or press Enter to reset the size. Full Chat and the walkthrough remember
+separate sizes until the page reloads.
+
+To point out one thing in the current view, use the browser ID reported by
+`PORT=17421 npm run view`. For example, on the checkout waterfall run
+`PORT=17421 npm run view -- BROWSER_ID --point api "This request took 69% of the page load."`
+
+To author a tour, edit `tour` in `example/viewer.json`.
+Each step names a page, an optional widget ID and a caption. Pass the tour
+as the fourth argument to `viewer` in `main.js`. Omit it to hide the launcher.
+
+The browser keeps the last 50 page changes, deliberate picks and answers in
+session storage for this tab. The log survives reloads and stays out of the UI.
+When a user says “link those two”, read `targets.history` with `npm run view`
+and look for the last two picks across page changes. To revisit them, send
+their page, widget ID and label as tour steps. Agent navigation and replay
+do not add user picks. The log excludes field contents, voice and screenshots.
+
+The standalone dev servers add a fourth MCP tool, `present_guide`. It takes
+`{browserId, guide}` with the same guide shape as the example. Use a title
+that explains the goal and 1–50 steps. From the CLI, replace `BROWSER_ID`
+with an ID from the matching server.
+
+```sh
+npm run view -- BROWSER_ID --tour 'Trace a delay' 'overview/latency=Check the trend' 'stations/lisbon=Inspect Lisbon'
+PORT=17421 npm run view -- BROWSER_ID --choose 'Which destination?' 'overview/snapshot=Station snapshot' 'overview/latency=Page load time' 'stations/oslo=Oslo details'
+```
+
+A choice opens without moving the user. They can click a listed destination
+or a matching widget on the current page. Re-read `describe_navigation` or
+`npm run view` to see `targets.guide` and `targets.history` in chronological
+order. The latest `choose` entry carries the question and chosen address.
+A dismissed prompt produces no answer. Esc closes the tools, then clears a
+selection on the next press. Session history is available to local MCP clients.
+
+## Start another viewer
+
+Copy the example's source into a sibling directory under the prototype,
+omitting node_modules. For instance, from a clean checkout with Git available,
+
+```sh
+mkdir my-viewer
+git archive HEAD:prototype/example | tar -x -C my-viewer
+PORT=17422 npm run dev -- my-viewer
+```
+
+1. Set the application name and page IDs in `viewer.json`. The first page
+   is the default. Use simple URL-safe identifiers and links like `#stations`.
+   Restart after editing the registry.
+2. Follow `example/main.js`. Call `viewer(name, pages, show)` once. Resolve
+   `show(page)` after rendering, including any data needed by target widgets.
+   The walkthrough uses Vue and the adapter uses browser APIs. Vue's `nextTick` is the example's render signal.
+3. Give each selectable widget a unique stable `data-bj` on its page, a
+   human-readable `aria-label` and a relative `data-source`. These are explicit
+   hints. The adapter does not infer source lines or capture screenshots.
+4. Import `@bluejay/viewer.css` for the outline and visual defaults. App layout
+   belongs in the app's stylesheet. Use `PORT=17422 npm run view` to inspect.
+
+Run `npm run test:studio` to exercise two Chrome windows against a temporary
+copy and see a save-to-render sample. The timer starts before the file write
+and ends two animation frames after the new text becomes visible. It excludes
+agent thinking time. Use `npm run typecheck` for the TypeScript tooling
+and `npm test` for the original unit and protocol tests.
+
+## Chat with a Codex pane
+
+Use this only with trusted local previews. Anyone with access to the preview
+can send instructions to the connected coding agent. All tabs on one preview
+share a conversation. Cards and Table have separate channels.
+
+From `prototype`, install the local Codex plugin once for
+automatic final replies. Use the same Codex profile as the target pane.
+
+```sh
+codex plugin marketplace add "$PWD/chat"
+codex plugin add bluejay-chat@bluejay-local
+```
+
+Restart or resume Codex and review the [hooks](https://developers.openai.com/codex/hooks/)
+if prompted. In a Herdr shell in the same directory, run the following once
+with the local Herdr fork that supports `agent prompt --guard-session`.
+
+```sh
+herdr plugin link "$PWD/chat/herdr"
+```
+
+Start the preview, focus the Codex pane and choose **Blue Jay: connect this
+pane to Cards** (17421) or **Blue Jay: connect this pane to Table** (17420).
+Open **Chat** in the preview. Check the pane name before sending. Shift-click
+a widget to include it along with the current page. Enter sends and Shift+Enter
+starts a new line. To check the connection, ask which widget is selected.
+
+When a user sends a message, the viewer captures the active walkthrough title,
+step number, exact caption, page and target. The full conversation quotes the
+step above the reply. A different widget selected after pausing travels
+separately as `selected`. The most recent agent message, if immediately above
+the reply, is referenced by ID with up to 600 characters of its text.
+Use the message's `context` for these details even if the viewer has since
+moved on. A viewer connected to an older running preview includes the same
+information in a plain-text prefix until the preview restarts.
+
+The Herdr action holds a WebSocket open to the preview. Up to ten messages
+can be awaiting answers. Each has its own 15-minute timeout. Submissions
+stay in order and replies can arrive in any order.
+
+When Codex is working, the action checks the pane and session again, then
+uses the local Codex app server to steer the active turn. Start the action
+with the same `CODEX_HOME` as the pane (default `~/.codex`). Answer each
+live follow-up explicitly using its own request ID. The Stop hook still
+belongs to the original message. Acknowledgement means Codex accepted the
+input. A running command or context compaction can still delay a response.
+
+If steering is unavailable or Herdr reports a draft, the action waits up to
+two minutes for guarded delivery. An uncertain delivery is never retried.
+A disconnect
+fails pending work. Check the pane before resending. Run the action again
+after restarting the preview or changing sessions. Registration clears the
+previous conversation. Only the latest 100 messages are held in memory.
+
+The Codex plugin records the port and request ID for a tagged turn on
+`UserPromptSubmit`. Its `Stop` hook returns the final answer for that session
+and turn. Without hooks, use the preview's `/mcp` tools `current_channel`
+and `post_chat({replyTo, text})`. Only the first matching answer is accepted.
+The CLI uses the same tools. Replace REQUEST_ID with the current message ID.
+
+```sh
+PORT=17421 npm run chat
+printf '%s' 'My answer' | PORT=17421 npm run chat -- REQUEST_ID
+```
+
+Run `npm run test:chat` to exercise the browser, MCP replies, and the
+bridge with a stand-in Herdr CLI. This does not send prompts to a live pane.
+
+## Show me two versions
+
+Run `npm run compare` in `prototype`. Two Chrome windows
+open on the same Lisbon checkout with the API request highlighted. Both start
+with the current inspector. Click a request to inspect it. Shift-click
+points at a widget in either window without activating it.
+
+When the coding agent runs the command inside its own Herdr Codex pane,
+`npm run compare -- --chat` also starts both chat bridges. Otherwise use the
+**Blue Jay** pane actions for A and B after startup. The chat prompt includes
+the channel name, page, and selected widget. Use `PORT=17422 npm run view`
+for A and `PORT=17423 npm run view` for B. Add `--no-open` after the npm
+argument separator to print URLs without opening Chrome.
+
+Each run copies the viewer once, then creates two editable folders from that
+snapshot. The launcher prints their paths under `dist/compare-*/`. Edit A
+and B there for independent live updates. Changes under `shared/` affect
+both. Use the folder printed by this run to keep the chosen design.
+For example, if the user says “keep this one” in channel `relay-b`, run
+the following with the actual B folder.
+
+```sh
+npm run keep -- dist/compare-XXXXXX/B --dry-run
+npm run keep -- dist/compare-XXXXXX/B
+git diff
+git status --short
+```
+
+The command compares that side against the shared starting snapshot. It
+copies changed and new files into the original source folder and preserves
+the viewer name. If a destination has changed independently, a file was
+removed, or the generated Cards metric or stylesheet changed, it stops
+before writing. Review those cases manually. Check the result in a fresh
+preview and commit the source changes. An existing comparison stays open
+on its own snapshots. A new default comparison starts with the winner on
+both sides. Custom overlays still apply when requested.
+
+Stop the launcher before starting a new pair on the same ports.
+
+To compare another viewer, run `npm run compare -- path/to/pair.json`.
+Use a viewer folder containing `viewer.json`, with paths relative to the
+prototype directory. Each optional overlay supplies files to add or replace
+on one side. Omit `selected` to start without a selection.
+
+```json
+{
+  "source": "example",
+  "path": "/#overview",
+  "selected": "snapshot",
+  "variants": [
+    { "label": "Original" },
+    { "label": "Alternative" }
+  ]
+}
+```
+
+The built-in comparison adds the Relay cards data and styles to the common
+snapshot. To revisit the inline design, use `"cards": true` with the path
+`/?station=lisbon#load-1` and set `"overlay": "studio/inline"` on one variant.
+A control with
+both `data-bj` and `data-bj-point` updates the viewer selection on an ordinary
+click, so chat follows the request being inspected.
+
+### Point at a chart feature during a tour
+
+A tour step normally outlines the selected `data-bj` widget and draws an
+arrow to its edge. For a precise point, give the visible marker a matching
+`data-bj-anchor` value. Relay pairs `data-bj="peak"` on the transaction
+link with `data-bj-anchor="peak"` on the chart dot. During that step the
+arrow and ring mark only the dot. The link remains available to keyboard
+users.
+
+When the selected link goes directly to the next step’s hash, clicking it
+advances the same step as Next. Clicking elsewhere
+in the app pauses guidance. Continue tour resumes on the current page if it
+is part of the tour, or returns to the paused step otherwise.
+
+### Connecting another chat provider
+
+The chat component connects to Blue Jay over WebSocket. For assistant
+access the site supplies an async `explain(question)` in its access
+callback. For a developer adapter, start Studio without the Herdr bridge.
+Connect a local process to `ws://127.0.0.1:PORT/__bluejay/bridge` and send
+`{"name":"Research assistant","session":"my-session"}`. A pane label is
+optional. Only one adapter can register at a time.
+
+Each question includes an id, text, channel, page and any selected target
+or reply context. Send `{"id":"…","status":"Sent"}` over that socket to
+acknowledge delivery. Return the answer via MCP post_chat or POST JSON
+`{"session":"my-session","replyTo":"…","text":"…"}` with the
+`X-Bluejay-Hook: 1` header to `/__bluejay/reply`. See chat/channel.test.ts
+for the pane-free round trip. Keep these developer endpoints on loopback.
+
+### Pointing inside a panel
+
+Call `pointDetails(panel, extraSelectors, rowKey)` from shared/pointing.ts
+after rendering a public developer panel with a stable data-bj key.
+Use a stable record ID for rowKey. Avoid panels containing secrets because
+the selected label can be included in chat. Shift-hover previews the target.
+Explicit data-bj targets retain their existing keys.

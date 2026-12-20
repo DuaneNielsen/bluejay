@@ -1,0 +1,15 @@
+[package]
+name = "fieldnotes-emcp"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+reqwest = { version = "0.13", default-features = false, features = ["blocking"] }
+tempfile = "3"
+tokio = "1"
+zip = { version = "8", default-features = false }
+emcp = { git = "https://github.com/DuaneNielsen/efficient-mcp", rev = "fe7450f8b760f59b31470ee3716c124e97af174e" }
+
+[profile.dev]
+debug = 0

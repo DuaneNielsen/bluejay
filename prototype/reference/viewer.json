@@ -1,0 +1,11 @@
+{
+  "requiresBackend":true,
+  "name":"fieldnotes",
+  "title":"Fieldnotes",
+  "pages":["home","sightings","guide"],
+  "tour":{"mode":"tour","title":"Connect Fieldnotes to Codex","steps":[
+    {"page":"home","selected":"survey","label":"This overview is public. The individual records require a session."},
+    {"page":"mcp","selected":"setup","label":"This demo uses a read-only API key. Sign in as the demo developer to create one."},
+    {"page":"tokens","selected":"access","label":"Here you can see what your account allows. After the tour, try the demo roles to compare their permissions."}
+  ]}
+}

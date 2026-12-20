@@ -1,0 +1,6 @@
+.bj-site main .coast div { padding:32px; background:linear-gradient(90deg,#d4eae6 30%,transparent 85%) }
+.bj-site main .coast h1 { font:700 38px/1.05 system-ui; letter-spacing:-.04em; margin:12px 0 }
+.bj-site main .stats { gap:0; overflow:hidden; border-radius:14px }
+.bj-site main .stats div { display:flex; flex-direction:column-reverse; padding:16px; border-radius:0 }
+.bj-site main .stats strong { font-size:26px; margin:0 }
+@media(max-width:740px) { .bj-site main .coast svg { display:none } }

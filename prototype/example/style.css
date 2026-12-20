@@ -1,0 +1,61 @@
+header, header strong, nav, .heading, .ticks, .row span, footer {
+  display: flex;
+  align-items: center;
+}
+header {
+  padding-inline: max(5vw, (100% - 960px) / 2);
+  background: #fff;
+  height: 68px;
+  border-bottom: 1px solid var(--line);
+  gap: clamp(16px, 5vw, 60px);
+}
+header strong { gap: 6px; font-size: 21px; letter-spacing: -.6px }
+header svg { width: 32px; fill: var(--accent) }
+nav { gap: 24px; height: 100% }
+nav a {
+  display: grid;
+  align-items: center;
+  color: var(--muted);
+  height: 100%;
+  border-bottom: 3px solid transparent;
+  text-transform: capitalize;
+}
+nav a[aria-current] { color: var(--accent); border-color: currentColor }
+small { margin-left: auto; background: #eaf0ff; color: #30459b; padding: 4px 10px; border-radius: 20px }
+main { width: min(90%, 960px); margin: 32px auto; font-variant-numeric: tabular-nums }
+.heading, .ticks { justify-content: space-between }
+.heading > span, .ticks, footer, .labels, h2, em { color: var(--muted); font-size: 13px }
+h1 { font-size: clamp(21px, 4vw, 30px); letter-spacing: -.04em }
+h2 { font-weight: 600; font-size: 16px }
+b { font-size: 34px; line-height: 1.25 }
+em { font-style: normal; font-weight: 500; font-size: 17px }
+section {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  box-shadow: 0 3px 6px #21346405;
+  padding: clamp(14px, 3vw, 24px);
+  margin: 20px 0;
+}
+.chart svg { width: 100%; height: clamp(128px, 21vh, 210px); display: block }
+.row {
+  display: grid;
+  grid-template-columns: 40% 24% 36%;
+  padding-block: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.row:last-child { border: none; padding-bottom: 6px }
+.row span { gap: 10px }
+.flag { width: 24px; height: 18px; object-fit: contain; border-radius: 2px }
+meter { width: min(65%, 160px); height: 14px }
+meter::-webkit-meter-bar { background: #e9edf5; border: none }
+meter::-webkit-meter-optimum-value { background: #14877e; border-radius: 10px }
+footer { justify-content: center; text-align: center }
+@media (max-width: 560px) {
+  small { display: none }
+  header, nav { gap: 14px }
+  .heading { align-items: start; flex-direction: column; gap: 6px }
+  .row { font-size: 13px }
+  .row span { gap: 5px }
+  meter { width: 48% }
+}

@@ -1,0 +1,48 @@
+/* A second layout for the Relay example. Copied into an independent preview. */
+:root { --accent: #096a62; background: #edf4f1 }
+main { display: flex; flex-direction: column; gap: 16px }
+main > section { margin: 0 }
+main > section[data-bj="latency"] { order: 2 }
+main > section[data-bj="snapshot"] {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
+  gap: 14px;
+  padding: 0;
+  background: none;
+  border: none;
+  box-shadow: none;
+}
+main > section[data-bj="snapshot"] h2 { grid-column: 1 / -1 }
+footer { order: 3 }
+.labels { display: none }
+.row[data-bj] {
+  grid-template-columns: 1fr;
+  gap: 12px;
+  padding: 16px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.row[data-bj] > span:nth-child(2) { font-size: 24px; font-weight: 650 }
+.row[data-bj] > span:last-child { display: grid; grid-template-columns: 1fr auto; font-size: 13px }
+.row[data-bj] > span:last-child::before { content: "Capacity used"; grid-column: 1 / -1; color: var(--muted) }
+meter { width: 100% }
+.chart polyline { stroke: var(--accent) }
+.chart stop { stop-color: var(--accent) }
+@media (min-width: 410px) and (max-width: 780px) {
+  main > section[data-bj="snapshot"] { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+}
+main > section[data-bj="snapshot"] h2 { padding-bottom: 9px }
+
+.hint { display: block; margin-top: 3px; font-size: 13px; font-weight: 400 }
+button.row { color: inherit; font: inherit; text-align: left; cursor: pointer; min-width: 0 }
+button.row:hover, button.row[aria-pressed="true"] { border-color: var(--accent); background: #e1f5ee }
+button.row[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--accent) }
+button.row:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px }
+.reset { font: inherit; font-weight: 600; color: var(--accent); background: white; border: 1px solid currentColor; border-radius: 8px; padding: 6px 12px; cursor: pointer }
+
+.peak { display:flex; justify-content:space-between; gap:6px; flex-wrap:wrap; padding:9px 12px; margin:10px 0 4px; background:#e1f5ee; border-radius:8px; font-size:14px }
+.plot { position:relative }
+.marker { position:absolute; transform:translate(-50%, -50%); display:grid; place-items:center; width:36px; height:36px }
+.marker::after { content:""; width:11px; height:11px; background:#c05a19; border:2px solid white; border-radius:50%; box-shadow:0 0 0 5px #c05a1926 }
+.marker:hover::after { box-shadow:0 0 0 8px #c05a1944 }

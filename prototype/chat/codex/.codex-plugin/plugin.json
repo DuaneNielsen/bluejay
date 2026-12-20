@@ -1,0 +1,6 @@
+{
+  "name": "bluejay-chat",
+  "version": "0.1.0",
+  "description": "Return replies from Blue Jay chat turns to the originating local viewer.",
+  "hooks": "./hooks/codex.json"
+}

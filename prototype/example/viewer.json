@@ -1,0 +1,13 @@
+{
+  "name": "relay",
+  "pages": ["overview", "stations"],
+  "tour": {
+    "mode": "tour",
+    "title": "Compare stations",
+    "steps": [
+      {"page": "overview", "selected": "snapshot", "label": "Compare the four stations in the snapshot."},
+      {"page": "overview", "selected": "lisbon", "label": "Lisbon has the highest network latency at 46 ms."},
+      {"page": "stations", "selected": "oslo", "label": "On the Stations page, Oslo takes 24 ms. That’s 22 ms faster than Lisbon."}
+    ]
+  }
+}
