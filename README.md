@@ -5,6 +5,11 @@ and a local studio for making and comparing changes. **Fieldnotes** is the
 working reference app. Its sample coastal bird survey has a public summary,
 private sightings and a read-only MCP tool.
 
+## Demo
+
+See how a developer turns a table into a pie chart in Studio, then follow
+a chat message and its page context to the coding agent and back.
+
 ## Run
 
 Use Node.js 24 and npm. From the repository root, run
