@@ -13,7 +13,7 @@ At **0:46**, follow a message from the chat bubble to the coding agent and back.
 https://github.com/user-attachments/assets/39f32fbb-85b5-44fa-8a96-fc51f53df07c
 
 <details>
-<summary>Read the transcript (1:23)</summary>
+<summary>Read the transcript</summary>
 
 **0:00 · Editing a live dashboard**
 
