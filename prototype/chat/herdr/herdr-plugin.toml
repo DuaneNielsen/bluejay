@@ -1,0 +1,48 @@
+id = "bluejay.chat"
+name = "Blue Jay Chat"
+version = "0.1.0"
+min_herdr_version = "0.9.5"
+description = "Connect one Codex pane to a local Blue Jay preview"
+platforms = ["linux"]
+
+[[actions]]
+id = "cards"
+title = "Blue Jay: connect this pane to Cards"
+contexts = ["pane"]
+command = ["node", "bridge.mjs", "17421"]
+
+[[actions]]
+id = "table"
+title = "Blue Jay: connect this pane to Table"
+contexts = ["pane"]
+command = ["node", "bridge.mjs", "17420"]
+
+[[actions]]
+id = "compare-a"
+title = "Blue Jay: connect this pane to A"
+contexts = ["pane"]
+command = ["node", "bridge.mjs", "17422"]
+
+[[actions]]
+id = "compare-b"
+title = "Blue Jay: connect this pane to B"
+contexts = ["pane"]
+command = ["node", "bridge.mjs", "17423"]
+
+[[actions]]
+id = "fieldnotes"
+title = "Blue Jay: connect this pane to Fieldnotes"
+contexts = ["pane"]
+command = ["node", "bridge.mjs", "17424"]
+
+[[actions]]
+id = "fieldnotes-a"
+title = "Blue Jay: connect this pane to Fieldnotes A"
+contexts = ["pane"]
+command = ["node", "bridge.mjs", "17425"]
+
+[[actions]]
+id = "fieldnotes-b"
+title = "Blue Jay: connect this pane to Fieldnotes B"
+contexts = ["pane"]
+command = ["node", "bridge.mjs", "17426"]

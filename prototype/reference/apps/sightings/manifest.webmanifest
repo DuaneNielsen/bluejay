@@ -1,0 +1,29 @@
+{
+  "name": "Bird Sightings",
+  "short_name": "Bird Sightings",
+  "description": "Explore bird observations from the Fieldnotes coastal survey.",
+  "id": "/apps/sightings/",
+  "scope": "/apps/sightings/",
+  "start_url": "/apps/sightings/",
+  "display": "standalone",
+  "theme_color": "#15373d",
+  "background_color": "#f5f8f7",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

@@ -1,0 +1,132 @@
+<script setup>
+import { computed, ref, watch } from "vue";
+import { request } from "@bluejay/site";
+const props = defineProps(["page","account","signIn"]);
+const emit = defineEmits(["expired"]);
+const records = ref(null);
+const error = ref("");
+const species = ref("");
+const site = ref("");
+const distinct = (rows,key) => [...new Set(rows.map(row => row[key]))].sort();
+const matches = computed(() => (records.value ?? []).filter(row =>
+  (!species.value || species.value === row.species) && (!site.value || site.value === row.site)));
+const totals = computed(() => {
+  if (!records.value) return {birds:67,species:3,sites:3};
+  const rows = matches.value;
+  return {
+    birds:rows.reduce((sum,row) => sum + row.count,0),
+    species:distinct(rows,"species").length,
+    sites:distinct(rows,"site").length,
+  };
+});
+function reset() {
+  species.value = "";
+  site.value = "";
+}
+watch(() => props.account,async (account,_,cleanup) => {
+  let active = true;
+  cleanup(() => active = false);
+  records.value = null;
+  error.value = "";
+  reset();
+  if (!account) return;
+  try {
+    const result = await request("sightings");
+    if (active) {
+      records.value = result;
+      const requested = new URLSearchParams(location.search).get("species");
+      if (requested && result.some(row => row.species === requested)) species.value = requested;
+    }
+  } catch (e) {
+    if (!active) return;
+    if (e.status === 401) emit("expired");
+    else error.value = e.message;
+  }
+},{immediate:true});
+</script>
+<template>
+  <template v-if="page === 'home'">
+    <section class="coast" data-bj="survey" aria-label="Oregon coast survey">
+      <svg viewBox="0 0 900 360" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
+        <circle cx="734" cy="114" r="61" fill="#ffc880"/>
+        <path d="M0 235H900V360H0" fill="#7abbb6"/>
+        <path d="M0 262H900M604 297h210M680 310h65M563 323h152" stroke="#cbe3d6" stroke-width="3"/>
+        <path d="M617 253l39-48 22-7 17-44 28-7 14 21 18 15 12 39 46 31M802 268l39-47 32-5 27-17v69" fill="#386967"/>
+        <path d="M900 275l-50 4-35 19-78 8-44 29-94 25h301M0 230l315 30 210 100H0" fill="#174447"/>
+        <path d="M551 103q15 0 24 10 8-15 28-17m-12 42q12 0 17 7 4-9 18-13" fill="none" stroke="#153c3e" stroke-width="4" stroke-linecap="round"/>
+      </svg>
+      <div>
+        <small>Field survey &nbsp; / &nbsp; 01</small>
+        <h1>Oregon coast</h1>
+        <p>Three headlands, one morning.<br>Explore a sample census of coastal birds.</p>
+        <span class="actions">
+          <a class="primary" href="#sightings" data-bj="records">View sightings →</a>
+          <a href="/apps/field-guide/" data-bj="browse-guide">Browse field guide →</a>
+        </span>
+      </div>
+    </section>
+  </template>
+  <section v-else data-bj="sightings" aria-label="Survey records">
+    <a href="#home">← Oregon coast</a>
+    <h1>Sightings</h1>
+    <p v-if="!account">The totals are public. <a :href="signIn">Sign in to view records</a> from each site.</p>
+  </section>
+  <p v-if="error" role="alert">{{ error }}</p>
+  <div v-else-if="records" class="filters" role="group" data-bj="filters" aria-label="Survey filters">
+    <label data-bj="filter-species" aria-label="Species filter">
+      <select v-model="species" aria-label="Filter by species">
+        <option value="">All species</option>
+        <option v-for="name in distinct(records,'species')" :key="name" :label="name" :value="name"></option>
+      </select>
+    </label>
+    <label data-bj="filter-site" aria-label="Site filter">
+      <select v-model="site" aria-label="Filter by site">
+        <option value="">All sites</option>
+        <option v-for="name in distinct(records,'site')" :key="name" :label="name" :value="name"></option>
+      </select>
+    </label>
+    <button data-bj="reset-filters" :disabled="!species && !site" @click="reset">Reset</button>
+  </div>
+  <p v-else-if="account">Loading…</p>
+  <p v-else-if="page === 'home'"><a :href="signIn" data-bj="filter-login">Sign in to filter by species and site</a></p>
+  <p v-if="records && !matches.length" role="status">No sightings match these filters.</p>
+  <template v-if="page === 'home'">
+    <div class="stats" aria-live="polite" aria-atomic="true">
+      <div v-for="[id,label,value] in [['birds-counted','Birds counted',totals.birds],['species','Species',totals.species],['survey-sites','Survey sites',totals.sites]]"
+           :key="id" :data-bj="id" :aria-label="label" data-source="reference/Survey.vue">
+        <small>{{ label }}</small><strong>{{ value }}</strong>
+      </div>
+    </div>
+    <p>Blue Jay reference app · Local demo · <a href="#mcp">Read the data with Codex →</a></p>
+  </template>
+  <section v-else-if="matches.length" class="panel" aria-label="Matching sightings">
+    <div v-for="r in matches" :key="r.site" class="row">
+      <div><strong>{{ r.species }}</strong><small>{{ r.site }}</small></div><b>{{ r.count }}</b>
+    </div>
+  </section>
+</template>
+<style scoped>
+.coast { position:relative; isolation:isolate; overflow:hidden; border-radius:22px; background:#d4eae6 }
+.coast svg { position:absolute; inset:0; width:100%; height:100%; z-index:-1 }
+.coast div { padding:clamp(24px,6vw,64px); background:linear-gradient(90deg,#d4eae6 20%,transparent 70%) }
+.actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px 20px }
+.actions a:not(.primary) { color:#124f49; font-weight:650; padding-block:10px }
+.coast h1 { font:normal clamp(38px,6.6vw,74px)/1 Georgia,serif; letter-spacing:-.05em; margin:20px 0 }
+.coast small { text-transform:uppercase; letter-spacing:.18em; font-weight:700 }
+.coast p { font-size:17px; margin-bottom:28px }
+.filters { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) auto; align-items:center; gap:10px; margin:18px 0 }
+.filters select { width:100%; background:white; color:inherit; font:inherit; font-weight:500; border:1px solid var(--line); border-radius:10px; padding:10px; cursor:pointer }
+@media(max-width:520px) {
+  .filters { gap:6px }
+  .filters select, .filters button { padding-inline:5px; font-size:13px }
+}
+.stats { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin:20px 0 30px }
+.stats div { background:white; border:1px solid var(--line); border-radius:16px; padding:clamp(10px,3vw,28px) }
+.stats strong { display:block; font-size:34px; margin-top:6px }
+@media(max-width:740px) {
+  .coast svg { top:auto; height:175px }
+  .coast div { padding-bottom:165px; background:none }
+  .stats { gap:5px }
+  .stats small { font-size:12px }
+}
+</style>
