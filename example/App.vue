@@ -108,7 +108,7 @@ async function filter(id) {
            :data-bj="id" data-source="App.vue" :aria-label="city"
            :aria-pressed="series ? active === id : undefined" @click="filter(id)">
         <span><img class="flag" :src="flag" :alt="country" :title="country"><span data-bj-whole>{{city}}</span></span>
-        <span>{{ms}} ms</span>
+        <span :data-bj-label="'Latency · '+ms+' ms'">{{ms}} ms</span>
         <span><meter min="0" max="100" :value="load" :aria-label="city + ' capacity'"></meter>{{ load }}%</span>
       </component>
     </section>

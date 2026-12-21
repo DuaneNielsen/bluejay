@@ -253,7 +253,7 @@ function send() {
               </svg>
             </button>
           </div>
-          <span v-if="m.status" :title="m.context?.targetLabel">{{ m.status }} {{ m.detail }} {{ m.selected ? ' · ' + m.selected : '' }}</span>
+          <span v-if="m.status" :title="m.context?.targetLabel">{{ m.status }} {{ m.detail }} {{ m.selected ? ' · ' + (m.context?.targetLabel || m.selected) : '' }}</span>
         </div>
       </div>
       <div v-if="tour.paused" class="resume">
