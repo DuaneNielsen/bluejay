@@ -63,10 +63,15 @@ The pointer selects the chart.*
 
 ## Run
 
+Upgrading an existing checkout? The package has moved from `prototype/` to
+the repository root. Run `npm ci` here and restart your previews. Update
+launcher working directories and remove `prototype/` from imports and
+paths to scripts such as `chat/client.ts`. Reinstall any local plugins
+that still point at the old directory.
+
 Use Node.js 24 and npm. From the repository root, run
 
 ```sh
-cd prototype
 npm ci
 npm run reference
 ```
@@ -102,8 +107,8 @@ Studio on port 17427 is a separate origin.
 
 ### Plugin marketplace
 
-For local development, start the [Efficient MCP service](prototype/fieldnotes-emcp/)
-in another terminal from `prototype` with Rust and Cargo installed.
+For local development, start the [Efficient MCP service](fieldnotes-emcp/)
+in another terminal from the repository root with Rust and Cargo installed.
 
 ```sh
 cargo run --locked --manifest-path fieldnotes-emcp/Cargo.toml
@@ -120,7 +125,7 @@ claude plugin install survey-briefing@fieldnotes-local
 
 Antigravity installs from a directory, so its first command shallow-clones
 the same marketplace. Efficient MCP builds the repository from its generated
-bundle of [skills](prototype/reference-plugins/). The development checkout
+bundle of [skills](reference-plugins/). The development checkout
 is never served. Connect the Fieldnotes MCP server separately. **MCP only**
 also supports VS Code with Copilot and OpenCode. The demo endpoint requires
 bearer keys and cannot complete OAuth.
@@ -167,10 +172,10 @@ connects both comparisons when they start. Without a bridge the developer
 can still use previews and the example tour.
 
 1. Point with Shift-click, then send the change request in Developer chat.
-   Save edits to files in `prototype/reference/` to see the result.
+   Save edits to files in `reference/` to see the result.
 2. In the profile menu choose **Compare designs** and start the previews.
    Open A and B separately and tile the windows. A starts from the current
-   source. B adds the [compact theme](prototype/variants/compact/variant.css).
+   source. B adds the [compact theme](variants/compact/variant.css).
    The pair uses ports 17425 and 17426 by default and shares the reference
    API and session. Use the same 127.0.0.1 host for all three.
 3. Edit the copy shown beside each link. The app files are independent.
@@ -181,22 +186,22 @@ can still use previews and the example tour.
 
 ## Start another viewer
 
-- Copy the source files in [reference](prototype/reference/) to a sibling
+- Copy the source files in [reference](reference/) to a sibling
   directory, excluding node_modules. Give it a unique name in viewer.json.
   The first page is the default. The shell reserves login, signup, profile, tokens,
   marketplace, permissions, mcp and compare. Keep requiresBackend enabled for account-aware sites.
-- Follow [main.js](prototype/reference/main.js). Call
+- Follow [main.js](reference/main.js). Call
   `mountSite({name, title, pages, content, tour, tool})` from
   `@bluejay/site`. The content component receives page and account and
   emits expired on a 401. Only supply the optional demos list in a fixture.
-  Use [Survey.vue](prototype/reference/Survey.vue) as the example for
+  Use [Survey.vue](reference/Survey.vue) as the example for
   protected data, hash links, data-bj targets and accessible labels.
-- The [framework](prototype/framework/) provides the shell, login, profile,
-  tokens, MCP setup and comparison controls. [shared](prototype/shared/)
-  handles pointing, history, chat and tours. The [studio](prototype/studio/)
+- The [framework](framework/) provides the shell, login, profile,
+  tokens, MCP setup and comparison controls. [shared](shared/)
+  handles pointing, history, chat and tours. The [studio](studio/)
   provides Vite and local control. Keep project-specific views out of them.
-- Adapt [start.ts](prototype/reference-server/start.ts) to your viewer path,
-  alternate theme and backend. Pass the same [SiteBackend](prototype/studio/access.ts)
+- Adapt [start.ts](reference-server/start.ts) to your viewer path,
+  alternate theme and backend. Pass the same [SiteBackend](studio/access.ts)
   to start and compare. Its fetch handler can delegate to a separate service.
   Its access callback resolves a session from the upgrade request. Return
   nothing for no Chat, an assistant with an explain callback for guided
@@ -211,7 +216,7 @@ Pass optional settings to mountSite alongside the content component.
   browser views. Declare each page in `pages`. An entry document at its
   path loads the shared shell and selects that page by default. Supply a
   manifest and icon for each installable entry. Omit the icon on the root.
-  See [the two example entries](prototype/reference/apps/).
+  See [the two example entries](reference/apps/).
 - `profileSections: [{id, label, component}]` appends pages after Personal
   details, Permissions and API keys. Each id must be unique across viewer
   pages. The component receives account and can emit expired. Protect its
@@ -228,12 +233,12 @@ Pass optional settings to mountSite alongside the content component.
   trusted configuration. The demo default uses the local /api/mcp endpoint.
 - `plugins` lists the app's plugins. Each entry supplies id, title, version,
   client and commands. Supply a separate marketplace command to show two visible
-  commands with individual copy icons. Keep MCP setup separate. See [Fieldnotes](prototype/reference/main.js)
+  commands with individual copy icons. Keep MCP setup separate. See [Fieldnotes](reference/main.js)
   and the [Codex plugin format](https://developers.openai.com/codex/plugins/build/).
 
 ### Backend contract
 
-See [api.ts](prototype/reference-server/api.ts) for the executable example.
+See [api.ts](reference-server/api.ts) for the executable example.
 The shell sends JSON requests with X-Bluejay set to site. Errors use an
 HTTP status and a JSON error string. Enforce permissions on the server.
 
@@ -283,18 +288,18 @@ A production integration can follow this pattern.
 
 ### Assistant
 
-[Fieldnotes](prototype/reference-server/assistant.ts) has a built-in guide
+[Fieldnotes](reference-server/assistant.ts) has a built-in guide
 for the survey and permissions. To try open-ended explanations, set
 `BLUEJAY_MODEL_PORT` and `BLUEJAY_MODEL` before launching. This selects a
 local OpenAI-compatible chat completions server with JSON output. The
-[adapter](prototype/framework/assistant.ts) sends the question, page,
+[adapter](framework/assistant.ts) sends the question, page,
 selection, reply context and approved reference facts. It exposes no tools.
 It accepts prose and a tour of registered targets. Neither assistant path
 uses the developer queue.
 
 ## Verify
 
-From prototype, use `npm run test:reference`, `npm run typecheck`,
+From the repository root, use `npm run test:reference`, `npm run typecheck`,
 `npm run test:studio`, `npm run test:chat` and `npm test`.
 Browser checks use Chrome. Set BLUEJAY_CHROME to override its path.
 
