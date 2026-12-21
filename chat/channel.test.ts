@@ -152,7 +152,7 @@ test("chat forwards follow-ups immediately and accepts MCP replies out of order"
   assert.equal(prompts[3].selected,"london");
   await page.getByRole("button",{name:"Open conversation"}).click();
   await page.getByRole("button",{name:"Minimize chat"}).click();
-  await page.locator('[data-bj="london"]').click({modifiers:["Shift"]});
+  await page.getByText("London",{exact:true}).click({modifiers:["Shift"]});
   await page.getByRole("button",{name:/Chat.*paused/i}).click();
   await input.fill("Compare this to the other station");
   await input.press("Enter");

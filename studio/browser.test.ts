@@ -28,7 +28,7 @@ test("point, present in one window and see edits without refresh", { timeout: 45
   const first = await browser.newPage();
   const second = await browser.newPage({ viewport: { width: 420, height: 820 } });
   await first.goto(url);
-  await first.locator('[data-bj="latency"]').click({ modifiers: ["Shift"] });
+  await first.locator('[data-bj="latency"]').click({ position: {x:8,y:8}, modifiers: ["Shift"] });
   const { browserId, location } = await call("inspect_location");
   assert.deepEqual((await call("describe_navigation")).plugins, [{ name: location.plugin }]);
   assert.equal(location.page, "overview");

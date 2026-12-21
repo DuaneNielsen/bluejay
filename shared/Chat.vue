@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { pointLabel } from "./pointing.ts";
 import { chatMemory } from "./chatMemory.ts";
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { quoteReply, readQuote, type ReplyContext } from "./reply.ts";
@@ -156,7 +157,7 @@ function send() {
   }
   if (selected) {
     const target = document.querySelector('[data-bj="'+CSS.escape(selected)+'"]');
-    const label = target?.getAttribute("data-bj-label") ?? target?.getAttribute("aria-label");
+    const label = pointLabel(target);
     if (label) context.targetLabel = label.slice(0,300);
   }
   const payload = {page:location?.page ?? "", selected};
