@@ -87,7 +87,7 @@ onUnmounted(() => document.removeEventListener("click",dismiss));
   <div class="bj-site">
     <header data-bj="title-bar" data-source="framework/Site.vue" aria-label="Site title bar">
       <nav>
-        <a class="brand" :href="siteHome" data-bj="site-title" data-source="framework/Site.vue"
+        <a class="brand" data-bj-whole :href="siteHome" data-bj="site-title" data-source="framework/Site.vue"
            :aria-label="studio ? options.title + ' Studio' : options.title"><span aria-hidden="true">◩</span>{{ options.title }}<small v-if="studio">Studio</small></a>
         <a href="#mcp" data-bj="mcp-setup">MCP setup</a>
         <AppsMenu v-if="options.apps" :apps="options.apps"/>

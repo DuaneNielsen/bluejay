@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {chromium} from "playwright";
 import {preview} from "./start.ts";
 
-test("Studio points at a single survey counter from its value, label or padding", {timeout:30000}, async t => {
+test("Studio previews and picks survey details independently, including after reload", {timeout:30000}, async t => {
   const server = await preview(0,false,true);
   t.after(() => server.close());
   const browser = await chromium.launch({executablePath:process.env.BLUEJAY_CHROME ?? "/usr/bin/google-chrome"});
@@ -15,13 +15,43 @@ test("Studio points at a single survey counter from its value, label or padding"
   const cards = page.locator(".stats > div");
   for (const [index, id] of ["birds-counted","species","survey-sites"].entries()) {
     const card = cards.nth(index);
-    for (const selector of ["strong","small",null]) {
-      await page.keyboard.press("Escape");
-      if (selector) await card.locator(selector).click({modifiers:["Shift"]});
-      else await card.click({position:{x:10,y:10},modifiers:["Shift"]});
-      assert.equal(await selected.getAttribute("data-bj",{timeout:2000}),id);
+    const keys = new Set();
+    for (const selector of ["strong","small","svg",".reading"]) {
+      const part = card.locator(selector);
+      await page.keyboard.down("Shift");
+      await part.hover();
+      assert.equal(await part.getAttribute("data-bj-preview"),"");
+      await part.click();
+      await page.keyboard.up("Shift");
+      assert.equal(await part.getAttribute("data-picked"),"");
+      const key = await selected.getAttribute("data-bj",{timeout:2000});
+      assert.ok(key?.startsWith(id+"--part-"));
+      keys.add(key);
+      if (!index && selector === "strong") {
+        await page.reload();
+        await selected.waitFor({timeout:5000});
+        assert.equal(await part.getAttribute("data-bj"),key);
+        const info = await page.evaluate(()=>window.bluejayNavigation!.describe()) as {label:string;source:string};
+        assert.equal(info.label,"Birds counted · Count · 67");
+        assert.equal(info.source,"reference/Survey.vue");
+      }
     }
+    assert.equal(keys.size,4);
+    await card.click({position:{x:6,y:6},modifiers:["Shift"]});
+    assert.equal(await selected.getAttribute("data-bj"),id);
+    assert.equal(await page.locator("[data-bj-auto]").count(),0);
   }
+  await page.keyboard.press("Escape");
+  assert.equal(await selected.count(),0);
+  // Newly rendered, unannotated descendants in a clickable widget.
+  await cards.first().evaluate(card=>card.insertAdjacentHTML("beforeend",
+    '<button onclick="this.dataset.clicked=1"><span><em><b>New</b></em></span></button>'));
+  const nested = cards.first().locator("button b");
+  await nested.click({modifiers:["Shift"]});
+  assert.equal(await nested.getAttribute("data-picked"),"");
+  assert.equal(await cards.first().locator("button").getAttribute("data-clicked"),null);
+  await nested.click();
+  assert.equal(await cards.first().locator("button").getAttribute("data-clicked"),"1");
 });
 
 test("signed-in survey filters update totals and follow View sightings", {timeout:30000}, async t => {

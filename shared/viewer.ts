@@ -1,4 +1,4 @@
-import { previewPointing } from "./pointing.ts";
+import { previewPointing, pointTarget, identifyPart, findPoint as find, pointLabel } from "./pointing.ts";
 import { createApp } from "vue";
 import Activity from "./Activity.vue";
 import { activity, type Guide } from "./activity.ts";
@@ -26,11 +26,17 @@ export function viewer(plugin: string, pages: string[], show: (page: string) => 
   let page = pages[0];
   let selected: string | undefined;
   const items = () => [...document.querySelectorAll<HTMLElement>("[data-bj]")];
-  const find = (key?: string) => key ? document.querySelector<HTMLElement>('[data-bj="'+CSS.escape(key)+'"]') ?? undefined : undefined;
   const session = activity(plugin, step => navigate({plugin, page: step.page, selected: step.selected}), () => point());
   createApp(Activity, { session, example, mode, currentPage: () => page }).mount(document.body.appendChild(document.createElement("div")));
   function point(element?: HTMLElement) {
-    for (const item of document.querySelectorAll("[data-bj][data-picked]")) item.removeAttribute("data-picked");
+    for (const item of document.querySelectorAll("[data-bj][data-picked]")) {
+      if (item === element) continue;
+      item.removeAttribute("data-picked");
+      if (item.hasAttribute("data-bj-auto")) {
+        item.removeAttribute("data-bj-auto");
+        item.removeAttribute("data-bj");
+      }
+    }
     element?.setAttribute("data-picked","");
     selected = element?.dataset.bj;
     if (selected) sessionStorage.setItem(plugin + ":pick", JSON.stringify([page, selected]));
@@ -62,7 +68,7 @@ export function viewer(plugin: string, pages: string[], show: (page: string) => 
   });
   function pointingTarget(event: MouseEvent) {
     if (event.button !== 0 || !event.shiftKey || !(event.target instanceof Element)) return;
-    return event.target.closest<HTMLElement>("[data-bj]");
+    return pointTarget(event.target);
   }
   // Chrome extends a text range on mouse down, before the click handler runs.
   addEventListener("mousedown", event => {
@@ -104,8 +110,8 @@ export function viewer(plugin: string, pages: string[], show: (page: string) => 
     event.preventDefault();
     event.stopImmediatePropagation();
     if (prompt?.mode === "choose") session.close();
-    point(item);
-    session.remember("point", {page, selected, label: item.dataset.bjLabel ?? item.getAttribute("aria-label") ?? selected!});
+    point(identifyPart(item));
+    session.remember("point", {page, selected, label: pointLabel(item) ?? selected!});
   }, true);
   addEventListener("keydown", event => {
     if (event.key !== "Escape") return;
@@ -118,7 +124,7 @@ export function viewer(plugin: string, pages: string[], show: (page: string) => 
       history: session.state.history,
       guide: session.state.guide && { ...session.state.guide, index: session.state.index, error: session.state.error },
       pages, selections: items().map(el => el.dataset.bj),
-      source: find(selected)?.dataset.source, label: find(selected)?.dataset.bjLabel ?? find(selected)?.getAttribute("aria-label"),
+      source: find(selected)?.closest<HTMLElement>("[data-source]")?.dataset.source, label: pointLabel(find(selected)),
     }),
     async guide(guide) {
       for (const step of guide.steps) {

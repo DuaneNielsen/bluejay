@@ -102,13 +102,13 @@ async function filter(id) {
     </template>
     <a v-else href="#overview">← Back to overview</a>
     <section data-bj="snapshot" data-source="App.vue" :aria-label="panelTitle">
-      <h2>{{ panelTitle }}<span v-if="series" class="hint">Select a station to see page load times</span></h2>
+      <h2 data-bj-whole>{{ panelTitle }}<span v-if="series" class="hint">Select a station to see page load times</span></h2>
       <div class="row labels"><span>Location</span><span>Latency</span><span>Capacity used</span></div>
       <component :is="series ? 'button' : 'div'" class="row" v-for="[id, city, flag, country, ms, load] in stations" :key="id"
            :data-bj="id" data-source="App.vue" :aria-label="city"
            :aria-pressed="series ? active === id : undefined" @click="filter(id)">
-        <span><img class="flag" :src="flag" :alt="country" :title="country"><span>{{city}}</span></span>
-        <span>{{ms}} ms</span>
+        <span><img class="flag" :src="flag" :alt="country" :title="country"><span data-bj-whole>{{city}}</span></span>
+        <span :data-bj-label="'Latency · '+ms+' ms'">{{ms}} ms</span>
         <span><meter min="0" max="100" :value="load" :aria-label="city + ' capacity'"></meter>{{ load }}%</span>
       </component>
     </section>

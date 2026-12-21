@@ -152,7 +152,7 @@ test("chat forwards follow-ups immediately and accepts MCP replies out of order"
   assert.equal(prompts[3].selected,"london");
   await page.getByRole("button",{name:"Open conversation"}).click();
   await page.getByRole("button",{name:"Minimize chat"}).click();
-  await page.locator('[data-bj="london"]').click({modifiers:["Shift"]});
+  await page.getByText("London",{exact:true}).click({modifiers:["Shift"]});
   await page.getByRole("button",{name:/Chat.*paused/i}).click();
   await input.fill("Compare this to the other station");
   await input.press("Enter");
@@ -171,12 +171,17 @@ test("chat forwards follow-ups immediately and accepts MCP replies out of order"
   await once(adapter,"open");
   adapter.send(JSON.stringify({session:"other",name:"Research assistant"}));
   await page.getByText("Research assistant",{exact:true}).waitFor();
+  await page.getByRole("button",{name:"Minimize chat"}).click();
+  await page.getByText("32 ms",{exact:true}).click({modifiers:["Shift"]});
+  await page.getByRole("button",{name:/Chat.*paused/i}).click();
   const delivery = once(adapter,"message");
   await input.fill("Explain this chart");
   await input.press("Enter");
   const [wire] = await delivery;
   const prompt = JSON.parse(wire.toString());
   assert.equal(prompt.text,"Explain this chart");
+  assert.match(prompt.selected,/^london--part-/);
+  assert.equal(prompt.context.targetLabel,"London · Latency · 32 ms");
   const response = await fetch(url+"__bluejay/reply",{
     method:"POST",headers:{"content-type":"application/json","x-bluejay-hook":"1"},
     body:JSON.stringify({session:"other",replyTo:prompt.id,text:"The chart shows latency."}),

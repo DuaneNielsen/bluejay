@@ -10,15 +10,20 @@ const site = ref("");
 const distinct = (rows,key) => [...new Set(rows.map(row => row[key]))].sort();
 const matches = computed(() => (records.value ?? []).filter(row =>
   (!species.value || species.value === row.species) && (!site.value || site.value === row.site)));
-const totals = computed(() => {
-  if (!records.value) return {birds:67,species:3,sites:3};
-  const rows = matches.value;
+function summarize(rows) {
   return {
     birds:rows.reduce((sum,row) => sum + row.count,0),
     species:distinct(rows,"species").length,
     sites:distinct(rows,"site").length,
   };
-});
+}
+const all = computed(() => records.value ? summarize(records.value) : {birds:67,species:3,sites:3});
+const totals = computed(() => records.value ? summarize(matches.value) : all.value);
+const counters = computed(() => [
+  {id:"birds-counted",label:"Birds counted",value:totals.value.birds,total:all.value.birds,icon:"M2 7q7 0 10 8 3-8 10-8"},
+  {id:"species",label:"Species",value:totals.value.species,total:all.value.species,icon:"M4 20 17 7M7 17C3 9 10 3 21 3c0 11-6 18-14 14Z"},
+  {id:"survey-sites",label:"Survey sites",value:totals.value.sites,total:all.value.sites,icon:"M12 21S4 14 4 10a8 8 0 1 1 16 0c0 4-8 11-8 11ZM15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0"},
+]);
 function reset() {
   species.value = "";
   site.value = "";
@@ -91,10 +96,20 @@ watch(() => props.account,async (account,_,cleanup) => {
   <p v-else-if="page === 'home'"><a :href="signIn" data-bj="filter-login">Sign in to filter by species and site</a></p>
   <p v-if="records && !matches.length" role="status">No sightings match these filters.</p>
   <template v-if="page === 'home'">
-    <div class="stats" aria-live="polite" aria-atomic="true">
-      <div v-for="[id,label,value] in [['birds-counted','Birds counted',totals.birds],['species','Species',totals.species],['survey-sites','Survey sites',totals.sites]]"
-           :key="id" :data-bj="id" :aria-label="label" data-source="reference/Survey.vue">
-        <small>{{ label }}</small><strong>{{ value }}</strong>
+    <div class="stats" aria-live="polite" aria-atomic="true" data-bj="survey-totals" aria-label="Survey totals">
+      <div v-for="{id,label,value,total,icon} in counters" :key="id" :data-bj="id"
+           :aria-label="label" data-source="reference/Survey.vue">
+        <small data-bj-label="Label">{{ label }}</small>
+        <span class="reading" data-bj-label="Reading">
+          <strong :data-bj-label="'Count · '+value">{{ value }}</strong>
+          <svg viewBox="0 0 24 24" role="img" :aria-label="label+' icon'">
+            <path :d="icon" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </span>
+        <span v-if="total && (species || site)" class="share">
+          <span class="track" :aria-label="label+' share of survey'"><span :style="{width:100*value/total+'%'}"></span></span>
+          <span data-bj-label="Share of survey">{{ Math.round(100*value/total) }}% of {{ total }}</span>
+        </span>
       </div>
     </div>
     <p>Blue Jay reference app · Local demo · <a href="#mcp">Read the data with Codex →</a></p>
@@ -122,11 +137,16 @@ watch(() => props.account,async (account,_,cleanup) => {
 }
 .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin:20px 0 30px }
 .stats div { background:white; border:1px solid var(--line); border-radius:16px; padding:clamp(10px,3vw,28px) }
-.stats strong { display:block; font-size:34px; margin-top:6px }
+.reading { display:flex; align-items:center; justify-content:space-between; margin-top:6px }
+.stats strong { font-size:clamp(26px,5vw,36px); line-height:1.2; font-variant-numeric:tabular-nums }
+.reading svg { color:var(--accent); background:#e2f3ee; padding:6px; width:clamp(26px,5vw,42px); border-radius:50% }
+.share { display:block; margin-top:14px; font-size:13px; color:var(--muted) }
+.track { display:block; height:6px; border-radius:5px; background:#e2efec; margin-bottom:6px }
+.track span { display:block; height:100%; border-radius:inherit; background:var(--accent); pointer-events:none }
 @media(max-width:740px) {
   .coast svg { top:auto; height:175px }
   .coast div { padding-bottom:165px; background:none }
   .stats { gap:5px }
-  .stats small { font-size:12px }
+  .stats small, .share { font-size:12px }
 }
 </style>

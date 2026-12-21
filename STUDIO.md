@@ -294,7 +294,21 @@ for the pane-free round trip. Keep these developer endpoints on loopback.
 
 ### Pointing inside a panel
 
-Call `pointDetails(panel, extraSelectors, rowKey)` from shared/pointing.ts
+Hold Shift to preview the exact target. Shift-click to select it, or press
+Escape to clear it. Try the number, icon, label and padding of the same
+Fieldnotes counter. Padding selects the card.
+
+Give the panel a stable `data-bj` key. Studio can pick descendants at any
+depth without additional registration. A temporary key follows the DOM path
+from the nearest named widget, so it survives reloads with the same structure.
+Give reorderable records and individual chart marks their own stable keys.
+An SVG is otherwise one target. Use `data-bj-whole` on a decorative wrapper
+or title that should select its nearest named widget.
+
+Use `data-bj-label` or `aria-label` on details for meaningful chat context.
+Automatic picking does not read arbitrary text or input values into chat.
+
+For richer table labels, call `pointDetails(panel, extraSelectors, rowKey)` from shared/pointing.ts
 after rendering a public developer panel with a stable data-bj key.
 Use a stable record ID for rowKey. Avoid panels containing secrets because
 the selected label can be included in chat. Shift-hover previews the target.

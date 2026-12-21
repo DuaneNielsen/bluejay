@@ -10,8 +10,8 @@
 body, h1, h2 { margin: 0 }
 a { color: var(--accent); font-weight: 600; text-decoration: none }
 a:hover { text-decoration: underline }
+[data-bj][data-picked]:not([data-bj-pin],[data-bj-auto]) { position:relative }
 [data-bj][data-picked]:not([data-bj-pin]) {
-  position: relative;
   outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
@@ -33,4 +33,7 @@ a:hover { text-decoration: underline }
   background:#243759; color:white; font-weight:650; font-size:14px;
 }
 [data-bj-preview] { outline: 2px dashed var(--accent); outline-offset: -2px }
-[data-bj-detail][data-picked]::after { display: none }
+[data-bj-auto][data-picked]::after, [data-bj-detail][data-picked]::after { display: none }
+/* Preview one prospective selection without outlining its parent too. */
+body:has([data-bj-preview]) [data-picked]:not([data-bj-preview]) { outline: none }
+body:has([data-bj-preview]) [data-picked]:not([data-bj-preview])::after { display:none }
