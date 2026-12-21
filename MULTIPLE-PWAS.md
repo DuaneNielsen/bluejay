@@ -10,8 +10,8 @@ anything. The two optional installations have independent launchers.
 | Field Guide | /apps/field-guide/ | Public illustrated species guide |
 | Bird Sightings | /apps/sightings/ | Sign in to view and filter records |
 
-Configure the entries in [main.js](prototype/reference/main.js). Each
-[installable document](prototype/reference/apps/) links only its own
+Configure the entries in [main.js](reference/main.js). Each
+[installable document](reference/apps/) links only its own
 manifest. Preserve the trailing slash and stable IDs when renaming an app.
 Serve each entry directly, including on reload. The shell selects its default
 page by path and uses fragments for in-app navigation.
@@ -35,7 +35,7 @@ or service worker is required for this experiment.
 
 ## Checks
 
-Run from `prototype` with Chrome installed.
+Run from the repository root with Chrome installed.
 
 ```sh
 npm run test:reference

@@ -1,6 +1,6 @@
 # Point at a widget and iterate in Chrome
 
-From `prototype`, use Node 24 and run `npm ci`.
+From the repository root, use Node 24 and run `npm ci`.
 Start one or both previews in separate terminals.
 
 | Command | URL | Editable files |
@@ -21,7 +21,7 @@ separate worktrees and different ports for independent framework changes.
 
 ## Agent controls
 
-Run these from the prototype directory. Read the selection after the user
+Run these from the repository root. Read the selection after the user
 points. The browser sends no chat message. Use the returned browser ID to
 present a change in that window. A reload or reconnect assigns a new ID.
 
@@ -103,12 +103,12 @@ selection on the next press. Session history is available to local MCP clients.
 
 ## Start another viewer
 
-Copy the example's source into a sibling directory under the prototype,
+Copy the example's source into a sibling directory in the repository root,
 omitting node_modules. For instance, from a clean checkout with Git available,
 
 ```sh
 mkdir my-viewer
-git archive HEAD:prototype/example | tar -x -C my-viewer
+git archive HEAD:example | tar -x -C my-viewer
 PORT=17422 npm run dev -- my-viewer
 ```
 
@@ -136,7 +136,7 @@ Use this only with trusted local previews. Anyone with access to the preview
 can send instructions to the connected coding agent. All tabs on one preview
 share a conversation. Cards and Table have separate channels.
 
-From `prototype`, install the local Codex plugin once for
+From the repository root, install the local Codex plugin once for
 automatic final replies. Use the same Codex profile as the target pane.
 
 ```sh
@@ -201,7 +201,7 @@ bridge with a stand-in Herdr CLI. This does not send prompts to a live pane.
 
 ## Show me two versions
 
-Run `npm run compare` in `prototype`. Two Chrome windows
+Run `npm run compare` in the repository root. Two Chrome windows
 open on the same Lisbon checkout with the API request highlighted. Both start
 with the current inspector. Click a request to inspect it. Shift-click
 points at a widget in either window without activating it.
@@ -240,7 +240,7 @@ Stop the launcher before starting a new pair on the same ports.
 
 To compare another viewer, run `npm run compare -- path/to/pair.json`.
 Use a viewer folder containing `viewer.json`, with paths relative to the
-prototype directory. Each optional overlay supplies files to add or replace
+repository root. Each optional overlay supplies files to add or replace
 on one side. Omit `selected` to start without a selection.
 
 ```json
