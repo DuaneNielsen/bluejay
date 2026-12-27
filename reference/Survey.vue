@@ -1,5 +1,8 @@
 <script setup>
 import { computed, ref, watch } from "vue";
+import { experiment } from "./onboarding.js";
+import Coast from "./Coast.vue";
+import PublicSurvey from "./PublicSurvey.vue";
 import { request } from "@bluejay/site";
 const props = defineProps(["page","account","signIn"]);
 const emit = defineEmits(["expired"]);
@@ -51,15 +54,9 @@ watch(() => props.account,async (account,_,cleanup) => {
 </script>
 <template>
   <template v-if="page === 'home'">
-    <section class="coast" data-bj="survey" aria-label="Oregon coast survey">
-      <svg viewBox="0 0 900 360" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
-        <circle cx="734" cy="114" r="61" fill="#ffc880"/>
-        <path d="M0 235H900V360H0" fill="#7abbb6"/>
-        <path d="M0 262H900M604 297h210M680 310h65M563 323h152" stroke="#cbe3d6" stroke-width="3"/>
-        <path d="M617 253l39-48 22-7 17-44 28-7 14 21 18 15 12 39 46 31M802 268l39-47 32-5 27-17v69" fill="#386967"/>
-        <path d="M900 275l-50 4-35 19-78 8-44 29-94 25h301M0 230l315 30 210 100H0" fill="#174447"/>
-        <path d="M551 103q15 0 24 10 8-15 28-17m-12 42q12 0 17 7 4-9 18-13" fill="none" stroke="#153c3e" stroke-width="4" stroke-linecap="round"/>
-      </svg>
+    <PublicSurvey v-if="!account || experiment.preview" :account="account"/>
+    <section v-else class="coast" data-bj="survey" aria-label="Oregon coast survey">
+      <Coast/>
       <div>
         <small>Field survey &nbsp; / &nbsp; 01</small>
         <h1>Oregon coast</h1>
@@ -93,7 +90,6 @@ watch(() => props.account,async (account,_,cleanup) => {
     <button data-bj="reset-filters" :disabled="!species && !site" @click="reset">Reset</button>
   </div>
   <p v-else-if="account">Loading…</p>
-  <p v-else-if="page === 'home'"><a :href="signIn" data-bj="filter-login">Sign in to filter by species and site</a></p>
   <p v-if="records && !matches.length" role="status">No sightings match these filters.</p>
   <template v-if="page === 'home'">
     <div class="stats" aria-live="polite" aria-atomic="true" data-bj="survey-totals" aria-label="Survey totals">
@@ -112,6 +108,7 @@ watch(() => props.account,async (account,_,cleanup) => {
         </span>
       </div>
     </div>
+    <p v-if="!account"><a :href="signIn" data-bj="filter-login">Sign in to filter by species and site</a></p>
     <p>Blue Jay reference app · Local demo · <a href="#mcp">Read the data with Codex →</a></p>
   </template>
   <section v-else-if="matches.length" class="panel" aria-label="Matching sightings">

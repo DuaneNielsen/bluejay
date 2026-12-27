@@ -18,7 +18,7 @@ const sections = [
   {id:"profile",label:"Personal details"},
   {id:"permissions",label:"Permissions"},
   {id:"tokens",label:"API keys"},
-  ...(props.options.profileSections ?? []),
+  ...(props.options.profileSections ?? []).filter(item=>!item.developerOnly || props.account?.chat==="developer"),
 ];
 const current = computed(() => sections.find(item => item.id === route.value)
   ?? (["login","signup"].includes(route.value) ? sections[0] : undefined));

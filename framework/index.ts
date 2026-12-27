@@ -10,7 +10,7 @@ type SiteOptions = {
   content:Component; demos?:{email:string; role:string; password:string}[];
   tool:string;
   apps?:Array<{page:string;path:string;title:string;icon?:string;component?:Component}>;
-  profileSections?:Array<{id:string;label:string;component:Component}>;
+  profileSections?:Array<{id:string;label:string;component:Component;developerOnly?:boolean}>;
   plugins?:Array<{id:string; title:string; version:string; client:string; description?:string;
     marketplace?:string; instructions?:string; commands:string; example?:string}>;
   mcp?:{auth:"oauth";resource:string};
