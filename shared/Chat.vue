@@ -15,7 +15,8 @@ let returnToChat = false;
 const studio = !props.mode || !!document.querySelector('meta[name="bluejay-studio"]');
 const memory = chatMemory(studio);
 const open = ref(memory.draft.open ?? false);
-const draft = ref(memory.draft.text ?? "");
+const draft = ref("");
+let conversation:string|undefined;
 const box = ref<HTMLElement>();
 const sizes = ref<{chat?:{width:string;height:string}; tour?:{width:string;height:string}}>(memory.draft.sizes ?? {});
 watch(sizes,sizes=>memory.update({sizes}),{deep:true});
@@ -53,12 +54,13 @@ const since = ref<string>();
 let synced = false;
 let receipts = false;
 let sending = "";
+let receiptTimer:number;
 function capture() {
-  if (input.value) memory.capture(input.value);
+  if (conversation && input.value) memory.capture(input.value);
 }
 function clearDraft() {
   draft.value = "";
-  memory.update({text:"",start:0,end:0,awaiting:undefined});
+  memory.update({text:"",start:0,end:0});
 }
 const state = ref({supportsReplyContext:false,connected:false, agent:"", pane:"", messages:[] as any[]});
 // Only show the exchange belonging to the current caption. The full
@@ -81,13 +83,26 @@ function connect() {
   socket = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + (props.mode ? "/api/chat" : "/__bluejay/chat"));
   socket.onmessage = event => {
     const data = JSON.parse(event.data);
-    if (data.error) { sending = ""; error.value = data.error; return; }
-    receipts = studio && !!data.conversation;
-    if (memory.draft.awaiting && data.messages.some((m:any)=>m.clientId===memory.draft.awaiting)) {
-      clearDraft();
+    if (data.error) {
+      if (data.clientId && data.clientId===sending) {
+        memory.reject(sending);
+        showOutbox();
+      }
+      sending = "";
+      error.value = data.error;
+      return;
     }
+    receipts = studio && !!data.conversation;
     if (sending && data.messages.some((m:any)=>m.clientId===sending)) sending = "";
     memory.merge(data);
+    if (data.conversation && data.conversation!==conversation) {
+      sending = "";
+      conversation = data.conversation;
+      draft.value = memory.draft.text ?? "";
+      error.value = "";
+      unread.value = false;
+      nextTick(restoreFocus);
+    }
     if (!synced && guiding.value) since.value = data.messages.at(-1)?.id;
     if (synced && !open.value && !guiding.value && data.messages.at(-1)?.from === "agent" &&
         data.messages.at(-1).id !== state.value.messages.at(-1)?.id) unread.value = true;
@@ -106,20 +121,23 @@ function connect() {
   socket.onclose = event => {
     if (event.code === 4001) return location.reload();
     sending = "";
+    showOutbox();
     state.value.connected = false;
     retry = window.setTimeout(connect, 1500);
   };
 }
-onMounted(() => {
+function restoreFocus() {
   const {focus,start,end} = memory.draft;
   if (open.value && focus && input.value) {
     input.value.focus({preventScroll:true});
     input.value.setSelectionRange(start ?? draft.value.length,end ?? draft.value.length);
   }
+}
+onMounted(() => {
   window.addEventListener("pagehide",capture);
   connect();
 });
-onUnmounted(() => { window.removeEventListener("pagehide",capture); clearTimeout(retry); socket.onclose = null; socket.close(); });
+onUnmounted(() => { window.removeEventListener("pagehide",capture); clearTimeout(receiptTimer); clearTimeout(retry); socket.onclose = null; socket.close(); });
 // Fold the conversation without reconnecting the channel or discarding a draft.
 watch(guiding, (guide, previous) => {
   if (guide) {
@@ -162,11 +180,8 @@ function send() {
   }
   const payload = {page:location?.page ?? "", selected};
   if (state.value.supportsReplyContext) {
-    if (receipts) {
-      sending = crypto.randomUUID();
-      memory.update({awaiting:sending});
-    }
-    socket.send(JSON.stringify({...payload,text,context,clientId:sending || undefined}));
+    if (receipts) return dispatch({...payload,text,context},true);
+    socket.send(JSON.stringify({...payload,text,context,conversation}));
   } else {
     const body = Object.keys(context).length ? quoteReply(context,text) : text;
     if (body.length > 4000) {
@@ -176,7 +191,36 @@ function send() {
     socket.send(JSON.stringify({...payload,text:body}));
   }
   error.value = "";
-  if (!sending) clearDraft();
+  clearDraft();
+}
+function showOutbox() {
+  if (!receipts) return;
+  const ids = new Set(memory.draft.outbox?.map(m=>m.clientId));
+  const data = {conversation,messages:state.value.messages.filter(m=>!ids.has(m.clientId))};
+  memory.merge(data);
+  state.value.messages = data.messages;
+  bottom();
+}
+function dispatch({page,selected,text,context}:any, clear=false) {
+  if (!receipts || sending || !state.value.connected || socket.readyState!==WebSocket.OPEN) return;
+  sending = crypto.randomUUID();
+  const request = {page,selected,text,context,clientId:sending,conversation};
+  memory.record(request,clear);
+  if (clear) draft.value = "";
+  error.value = "";
+  clearTimeout(receiptTimer);
+  receiptTimer = window.setTimeout(()=>{
+    if (sending===request.clientId) {
+      sending = "";
+      showOutbox();
+    }
+  },10000);
+  try { socket.send(JSON.stringify(request)); }
+  catch {
+    memory.reject(sending);
+    sending = "";
+    showOutbox();
+  }
 }
 </script>
 
@@ -253,7 +297,11 @@ function send() {
               </svg>
             </button>
           </div>
-          <span v-if="m.status" :title="m.context?.targetLabel">{{ m.status }} {{ m.detail }} {{ m.selected ? ' · ' + (m.context?.targetLabel || m.selected) : '' }}</span>
+          <template v-if="m.delivery">
+            <span>{{ m.delivery==="unsent" ? "Not sent" : "Delivery unknown · Check the agent before resending." }}</span>
+            <button v-if="receipts" type="button" :disabled="!state.connected" @click="dispatch(m)">Resend</button>
+          </template>
+          <span v-else-if="m.status" :title="m.context?.targetLabel">{{ m.status }} {{ m.detail }} {{ m.selected ? ' · ' + (m.context?.targetLabel || m.selected) : '' }}</span>
         </div>
       </div>
       <div v-if="tour.paused" class="resume">
