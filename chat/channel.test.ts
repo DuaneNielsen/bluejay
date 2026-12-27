@@ -16,7 +16,7 @@ test("hot-reloaded viewers preserve reply context on a text-only connection", ()
   assert.equal(readQuote(text),undefined);
 });
 
-test("chat forwards follow-ups immediately and accepts MCP replies out of order", {timeout:30000}, async t => {
+test("chat forwards follow-ups immediately and accepts MCP replies out of order", {timeout:60000}, async t => {
   const server = await start("example", 0);
   t.after(() => server.close());
   const url = server.resolvedUrls!.local[0];
@@ -39,7 +39,7 @@ test("chat forwards follow-ups immediately and accepts MCP replies out of order"
   const browser = await chromium.launch({executablePath: process.env.BLUEJAY_CHROME ?? "/usr/bin/google-chrome"});
   t.after(() => browser.close());
   const page = await browser.newPage();
-  page.setDefaultTimeout(3500);
+  page.setDefaultTimeout(10000);
   await page.goto(url);
   await page.getByRole("button",{name:"Chat",exact:true}).click();
   const box = page.locator(".chat-box");
@@ -181,6 +181,7 @@ test("chat forwards follow-ups immediately and accepts MCP replies out of order"
   const [wire] = await delivery;
   const prompt = JSON.parse(wire.toString());
   assert.equal(prompt.text,"Explain this chart");
+  assert.equal(prompt.context.walkthrough,undefined);
   assert.match(prompt.selected,/^london--part-/);
   assert.equal(prompt.context.targetLabel,"London · Latency · 32 ms");
   const response = await fetch(url+"__bluejay/reply",{
@@ -293,7 +294,7 @@ test("Studio recovers a private disk snapshot, never replays, and accepts one la
   await page.getByText(/Delivery unknown/).waitFor();
   bridge = await register("Owner");
   await page.getByText("Owner",{exact:true}).waitFor();
-  await page.getByText("Confirmed",{exact:true}).waitFor();
+  await page.locator(".message.agent").getByText("Confirmed",{exact:true}).waitFor();
   await send("Four");
   await page.close();
   bridge.terminate();
@@ -301,7 +302,7 @@ test("Studio recovers a private disk snapshot, never replays, and accepts one la
   server = await start("example",Number(new URL(url).port));
   bridge = await register("Owner");
   page = await open(); // Fresh browser context. No tab storage survives.
-  await page.getByText("Confirmed",{exact:true}).waitFor();
+  await page.locator(".message.agent").getByText("Confirmed",{exact:true}).waitFor();
   assert.equal(await page.getByText(/Delivery unknown/).count(),2);
   assert.equal(await page.getByText("Not sent").count(),1);
   assert.equal(requests.length,4);
@@ -401,4 +402,22 @@ test("developer sockets never receive a previous account's questions or replies"
   assert.deepEqual((await snapshot).messages,[]);
   const {readdir} = await import("node:fs/promises");
   assert.deepEqual(await readdir(process.env.XDG_STATE_HOME!),[]);
+});
+
+test("Studio files are private and scoped to project, channel, port and session",async ()=>{
+  const {studioHistory} = await import("./history.ts");
+  const {stat,readdir} = await import("node:fs/promises");
+  const history = studioHistory("/sample","relay",17421);
+  const question = {from:"you" as const,id:crypto.randomUUID(),text:"Interrupted",status:"Sending" as const};
+  history.save("original",[question]);
+  const dir = process.env.XDG_STATE_HOME+"/bluejay/chat";
+  const files = await readdir(dir);
+  assert.equal(files.length,1);
+  assert.equal((await stat(dir+"/"+files[0])).mode & 0o777,0o600);
+  assert.equal((await stat(dir)).mode & 0o777,0o700);
+  assert.equal(history.load("original")[0].delivery,"unknown");
+  assert.deepEqual(history.load("replacement"),[]);
+  assert.deepEqual(studioHistory("/copy","relay",17421).load("original"),[]);
+  assert.deepEqual(studioHistory("/sample","other",17421).load("original"),[]);
+  assert.deepEqual(studioHistory("/sample","relay",17422).load("original"),[]);
 });

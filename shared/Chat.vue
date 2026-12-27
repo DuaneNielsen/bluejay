@@ -17,6 +17,7 @@ const memory = chatMemory(studio);
 const open = ref(memory.draft.open ?? false);
 const draft = ref("");
 let conversation:string|undefined;
+let previousGuide:Guide|null = null;
 const box = ref<HTMLElement>();
 const sizes = ref<{chat?:{width:string;height:string}; tour?:{width:string;height:string}}>(memory.draft.sizes ?? {});
 watch(sizes,sizes=>memory.update({sizes}),{deep:true});
@@ -97,6 +98,7 @@ function connect() {
     memory.merge(data);
     if (data.conversation && data.conversation!==conversation) {
       sending = "";
+      if (conversation) previousGuide = guiding.value ?? tour.paused;
       conversation = data.conversation;
       draft.value = memory.draft.text ?? "";
       error.value = "";
@@ -159,7 +161,9 @@ function send() {
   if (sending || !text || !state.value.connected || socket.readyState !== WebSocket.OPEN) return;
   const location = window.bluejayNavigation?.read();
   // Snapshot before queueing. The tour may have advanced by delivery time.
-  const guide = guiding.value ?? tour.paused;
+  // A paused walkthrough belongs to the session that presented it.
+  const active = guiding.value ?? tour.paused;
+  const guide = active===previousGuide ? null : active;
   const step = guide?.steps[tour.index];
   const selected = location?.selected ?? (step && step.page === location?.page ? step.selected : undefined);
   const context:ReplyContext = {};
