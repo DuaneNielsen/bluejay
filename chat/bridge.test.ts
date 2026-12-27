@@ -190,3 +190,23 @@ assert "Codex" not in args[3]
     assert.equal(failed.detail,"guard_session_mismatch");
   });
 }
+
+test("Herdr refuses a reserved port, an unrecorded session and a different pane", async t => {
+  const dir = await mkdtemp("/tmp/bj-guards-");
+  t.after(()=>rm(dir,{recursive:true,force:true}));
+  const cli = dir+"/herdr";
+  await writeFile(cli,`#!/usr/bin/python3
+import json,os,sys
+assert sys.argv[1:]==["agent","get","w1:test"]
+print(json.dumps({"result":{"agent":json.loads(os.environ["FIXTURE"])}}))
+`,{mode:0o700});
+  const {execFile} = await import("node:child_process");
+  const {promisify} = await import("node:util");
+  async function launch(port:string, agent:object) {
+    return promisify(execFile)(process.execPath,["chat/herdr/bridge.mjs",port],{timeout:3000,
+      env:{HERDR_ENV:"1",HERDR_BIN_PATH:cli,HERDR_PANE_ID:"w1:test",FIXTURE:JSON.stringify(agent)}});
+  }
+  await assert.rejects(launch("7410",{}), /Invalid preview port/);
+  await assert.rejects(launch("17421",{pane_id:"w1:test"}), /recorded session/);
+  await assert.rejects(launch("17421",{pane_id:"w1:other",agent_session:{value:"sample"}}), /recorded session/);
+});
