@@ -4,7 +4,7 @@ import { request } from "@bluejay/site";
 defineProps(["account"]);
 const cohorts = ref([]);
 const error = ref("");
-const labels = {visit:"Exposures",interaction:"Quiz answers",signup:"Demo signups",setup:"Plugin or MCP setup",connection:"First connection"};
+const labels = {visit:"Exposures",interaction:"Quiz answers",signup:"Demo signups",setup:"Plugin or MCP setup",connection:"Connected"};
 async function refresh() {
   error.value = "";
   try { cohorts.value = await request("demo-funnel"); }
@@ -47,4 +47,5 @@ strong { color:var(--bj-ink); margin-right:4px }
 span,i { display:block; background:var(--line); border-radius:4px; height:6px; margin-top:6px }
 i { background:var(--accent) }
 td:last-child i { background:#a65826 }
+@media(max-width:520px) { strong { display:block } td,th { padding-inline:2px } }
 </style>
