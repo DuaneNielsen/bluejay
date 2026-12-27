@@ -10,12 +10,13 @@ type SiteOptions = {
   content:Component; demos?:{email:string; role:string; password:string}[];
   tool:string;
   apps?:Array<{page:string;path:string;title:string;icon?:string;component?:Component}>;
-  profileSections?:Array<{id:string;label:string;component:Component}>;
+  profileSections?:Array<{id:string;label:string;component:Component;developerOnly?:boolean}>;
   plugins?:Array<{id:string; title:string; version:string; client:string; description?:string;
     marketplace?:string; instructions?:string; commands:string; example?:string}>;
   mcp?:{auth:"oauth";resource:string};
   identity?:{signUp:string;signIn:string;providers?:{name:string;url:string}[]};
   demoProviders?:string[];
+  afterRegister?:()=>Promise<string|undefined>;
 };
 
 import { request } from "./api.ts";
@@ -56,3 +57,6 @@ export async function mountSite(options:SiteOptions) {
     await nextTick();
   },options.tour,chat);
 }
+
+export { landingExperiment } from "./landing.ts";
+export { default as Landing } from "./Landing.vue";

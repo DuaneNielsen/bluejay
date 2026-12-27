@@ -27,7 +27,8 @@ async function submit(provider) {
     if (provider) await request("demo-sso","POST",{provider});
     else await request(props.register ? "register" : "session","POST",
       {email:email.value,password:password.value,name:name.value});
-    history.replaceState(null,"",props.register ? "#profile" : props.destination);
+    const next = props.register ? (await props.options.afterRegister?.()) ?? "#profile" : props.destination;
+    history.replaceState(null,"",next);
     location.reload();
   } catch (e) {
     error.value = e.message;

@@ -1,3 +1,4 @@
+import { demoFunnel } from "./funnel.ts";
 import { parse } from "hono/utils/cookie";
 import type { SiteBackend } from "../studio/access.ts";
 import { explain } from "./assistant.ts";
@@ -125,6 +126,12 @@ export function referenceApi(openComparison:() => Promise<{url:string;version:st
     deleteCookie(c,cookie,{path:"/api"});
     return c.body(null,204);
   });
+  const funnel = demoFunnel();
+  app.post("/api/demo-funnel", async c => {
+    const input = await c.req.json().catch(()=>null);
+    const stage = funnel.advance(input,sessions.has(getCookie(c,cookie) ?? ""));
+    return c.json({stage});
+  });
   app.use("/api/*", async (c,next) => {
     const session = sessions.get(getCookie(c,cookie) ?? "");
     if (!session) return c.json({error:"Sign in to continue."},401);
@@ -152,6 +159,10 @@ export function referenceApi(openComparison:() => Promise<{url:string;version:st
     if (c.get("user").chat !== "developer") return c.json({error:"Developer access required."},403);
     try { return c.json(await openComparison()); }
     catch { return c.json({error:"Could not start previews. Check the server and preview ports."},503); }
+  });
+  app.get("/api/demo-funnel", c => {
+    if (c.get("user").chat !== "developer") return c.json({error:"Developer access required."},403);
+    return c.json(funnel.report());
   });
   app.get("/api/sightings", c => c.json(notes));
   app.use("/api/tokens", async (c,next) => {

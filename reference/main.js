@@ -3,6 +3,9 @@ import { surveyPlugins } from "./marketplace.js";
 import "./variant.css";
 import { mountSite } from "@bluejay/site";
 import FieldGuide from "./FieldGuide.vue";
+import DemoSetup from "./DemoSetup.vue";
+import Funnel from "./Funnel.vue";
+import { experiment } from "./onboarding.js";
 import content from "./Survey.vue";
 import config from "./viewer.json";
 
@@ -14,6 +17,14 @@ mountSite({
     {page:"sightings",path:"/apps/sightings/",title:"Bird Sightings",icon:"/apps/sightings/icon.svg"},
   ],
   plugins:surveyPlugins(config.mcp?.resource ?? "http://127.0.0.1:17430"),
+  profileSections:[
+    {id:"demo-setup",label:"Demo setup",component:DemoSetup},
+    {id:"landing-results",label:"Landing results",component:Funnel,developerOnly:true},
+  ],
+  async afterRegister() {
+    const result = await experiment.track("signup");
+    if (experiment.preview || result?.stage === "signup") return "#demo-setup";
+  },
   demoProviders:["Google","Microsoft","GitHub","Apple"],
   demos:[
     {role:"Reader", email:"sam@example.test", password:"demo-only"},

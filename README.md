@@ -89,6 +89,54 @@ to restore initials. The browser accepts JPG, PNG and WebP up to 10 MB and
 sends only a resized JPEG. Registered profiles, keys
 and sessions disappear on server restart.
 
+### Try the Birds of Oregon landing experiment
+
+1. Open the signed-out overview and choose a species. Some visitors guess
+   which flock was largest. Others identify a bird from its field guide
+   illustration. **Browse as guest** opens the public guide without a session.
+2. Choose **Create demo profile** after answering and continue with a simulated
+   provider. Select **Simulate plugin setup** or **Simulate MCP setup**, then
+   **Test demo connection**. The check reads the local sample records through
+   your Reader session. It installs nothing and never contacts an MCP client.
+3. Sign out and sign in as the demo **Developer**. Open **Your profile** →
+   **Landing results**. Compare exposure counts and the percentage of each
+   cohort that reached each step in order. Refresh counts after trying another
+   browser profile. A dash means there were no exposures.
+4. Use **Preview A** (coast) or **Preview B** (puffin) to inspect both
+   variants. The links add `?landing=A` or `?landing=B` to the overview.
+   Previews leave the saved assignment unchanged and send no funnel events.
+   A signed-in developer can preview setup without switching accounts.
+
+The reference server keeps this simulation in memory separately from site
+metrics and real setup instructions. Each browser profile stores a random ID
+in local storage per origin. Its first hexadecimal digit splits visitors evenly
+between variants in expectation. The server stores only the ID, variant and
+furthest completed stage. Reloads and repeated answers count once. A failed
+read does not count as a connection. Restarting the server clears counts.
+Clearing browser storage creates a new visitor. With storage disabled, the
+assignment lasts only for the page lifetime.
+
+To reuse the pattern, import `Landing` and `landingExperiment` from
+`@bluejay/site`. Give the experiment a unique name and your own async event
+handler as in [onboarding.js](reference/onboarding.js). Mount `Landing` only
+on the public route. It records the visit and supplies the variant and an
+interaction callback to your template.
+
+```vue
+<Landing :experiment="experiment" v-slot="{ variant, interact }">
+  <h1>{{ variant === 'A' ? 'Count the flock' : 'Identify the bird' }}</h1>
+  <button @click="interact()">Submit answer</button>
+</Landing>
+```
+
+[PublicSurvey.vue](reference/PublicSurvey.vue) shows the quiz and guest
+links. [main.js](reference/main.js) uses the optional `afterRegister` hook to
+record completed signup and return a destination hash. Omitting the hook or
+returning no destination keeps the default profile page. Adapt the
+[demo counter](reference-server/funnel.ts) to your own stages and data source.
+The example measures a simulated setup choice and the first successful sample
+read. It makes no claims about actual installation or MCP usage.
+
 ### Browse or install
 
 Choose **Fieldnotes** in the header to return to the survey overview.
