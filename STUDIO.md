@@ -130,30 +130,38 @@ and ends two animation frames after the new text becomes visible. It excludes
 agent thinking time. Use `npm run typecheck` for the TypeScript tooling
 and `npm test` for the original unit and protocol tests.
 
-## Chat with a Codex pane
+## Chat with a Herdr agent pane
 
 Use this only with trusted local previews. Anyone with access to the preview
 can send instructions to the connected coding agent. All tabs on one preview
 share a conversation. Cards and Table have separate channels.
 
-From the repository root, install the local Codex plugin once for
-automatic final replies. Use the same Codex profile as the target pane.
+Use a Herdr build with `agent prompt --guard-session` and a recorded
+agent session. Claude Code, Antigravity, Codex and other Herdr agents use
+the same delivery path. No agent plugin is required.
 
-```sh
-codex plugin marketplace add "$PWD/chat"
-codex plugin add bluejay-chat@bluejay-local
-```
-
-Restart or resume Codex and review the [hooks](https://developers.openai.com/codex/hooks/)
-if prompted. In a Herdr shell in the same directory, run the following once
-with the local Herdr fork that supports `agent prompt --guard-session`.
+Start the preview. From the repository root in a Herdr shell, link the
+pane actions once:
 
 ```sh
 herdr plugin link "$PWD/chat/herdr"
 ```
 
-Start the preview, focus the Codex pane and choose **Blue Jay: connect this
-pane to Cards** (17421) or **Blue Jay: connect this pane to Table** (17420).
+Focus the agent pane and choose **Blue Jay: connect this pane by port…**.
+Enter the local preview port in the Zenity dialog. The Cards (17421),
+Table (17420) and other presets still work. Without Zenity, have the
+agent launch the bridge as a background process in its own pane, replacing
+17421 with the preview port:
+
+```sh
+node chat/herdr/bridge.mjs 17421
+```
+
+The bridge uses `HERDR_ENV`, `HERDR_BIN_PATH` and `HERDR_PANE_ID` from
+Herdr. Keep it running. A changed or unrecorded session requires a new
+connection. Busy agents and unsent drafts wait up to two minutes for a
+safe submission. An uncertain delivery is never retried.
+
 Open **Chat** in the preview. Check the pane name before sending. Shift-click
 a widget to include it along with the current page. Enter sends and Shift+Enter
 starts a new line. To check the connection, ask which widget is selected.
@@ -171,30 +179,36 @@ The Herdr action holds a WebSocket open to the preview. Up to ten messages
 can be awaiting answers. Each has its own 15-minute timeout. Submissions
 stay in order and replies can arrive in any order.
 
-When Codex is working, the action checks the pane and session again, then
-uses the local Codex app server to steer the active turn. Start the action
-with the same `CODEX_HOME` as the pane (default `~/.codex`). Answer each
-live follow-up explicitly using its own request ID. The Stop hook still
-belongs to the original message. Acknowledgement means Codex accepted the
-input. A running command or context compaction can still delay a response.
+A disconnect fails pending work. Check the pane before resending. Run the
+action again after restarting the preview or changing sessions. Registration
+clears the previous conversation. Only the latest 100 messages are held in memory.
 
-If steering is unavailable or Herdr reports a draft, the action waits up to
-two minutes for guarded delivery. An uncertain delivery is never retried.
-A disconnect
-fails pending work. Check the pane before resending. Run the action again
-after restarting the preview or changing sessions. Registration clears the
-previous conversation. Only the latest 100 messages are held in memory.
-
-The Codex plugin records the port and request ID for a tagged turn on
-`UserPromptSubmit`. Its `Stop` hook returns the final answer for that session
-and turn. Without hooks, use the preview's `/mcp` tools `current_channel`
-and `post_chat({replyTo, text})`. Only the first matching answer is accepted.
+Every prompt includes its request ID and reply command. Use the preview's
+`/mcp` tools `current_channel` and `post_chat({replyTo, text})` or pipe the
+answer to the CLI. Only the first matching answer is accepted.
 The CLI uses the same tools. Replace REQUEST_ID with the current message ID.
 
 ```sh
 PORT=17421 npm run chat
 printf '%s' 'My answer' | PORT=17421 npm run chat -- REQUEST_ID
 ```
+
+### Optional Codex enhancements
+
+For automatic final replies, install the local plugin in the same profile
+as the target pane, restart Codex and review the hooks if prompted:
+
+```sh
+codex plugin marketplace add "$PWD/chat"
+codex plugin add bluejay-chat@bluejay-local
+```
+
+The hooks pair a tagged prompt with its matching Stop event. To also deliver
+follow-ups during a working turn, launch `node chat/codex/bridge.mjs 17421`
+in place of the standard bridge with the pane's `CODEX_HOME`. This opt-in
+launcher checks the session again after Herdr reports a busy agent, then
+tries the local app server. Answer live follow-ups explicitly. The Stop
+hook stays bound to the original message.
 
 Run `npm run test:chat` to exercise the browser, MCP replies, and the
 bridge with a stand-in Herdr CLI. This does not send prompts to a live pane.
@@ -206,7 +220,7 @@ open on the same Lisbon checkout with the API request highlighted. Both start
 with the current inspector. Click a request to inspect it. Shift-click
 points at a widget in either window without activating it.
 
-When the coding agent runs the command inside its own Herdr Codex pane,
+When the coding agent runs the command inside its own Herdr agent pane,
 `npm run compare -- --chat` also starts both chat bridges. Otherwise use the
 **Blue Jay** pane actions for A and B after startup. The chat prompt includes
 the channel name, page, and selected widget. Use `PORT=17422 npm run view`

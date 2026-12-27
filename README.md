@@ -165,9 +165,9 @@ reference server at 17424. Studio uses separate sample sessions and ports
 
 ## Direct a change
 
-Use the [Herdr setup](STUDIO.md) and connect your Codex pane to Fieldnotes.
+Use the [Herdr setup](STUDIO.md) and connect your agent pane to Fieldnotes.
 Alternatively, launch with `npm run reference -- --chat` inside a Herdr
-pane with a recorded Codex session and the bridge environment. This also
+pane with a recorded agent session and the bridge environment. This also
 connects both comparisons when they start. Without a bridge the developer
 can still use previews and the example tour.
 
