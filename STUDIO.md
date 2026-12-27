@@ -179,9 +179,19 @@ The Herdr action holds a WebSocket open to the preview. Up to ten messages
 can be awaiting answers. Each has its own 15-minute timeout. Submissions
 stay in order and replies can arrive in any order.
 
-A disconnect fails pending work. Check the pane before resending. Run the
-action again after restarting the preview or changing sessions. Registration
-clears the previous conversation. Only the latest 100 messages are held in memory.
+After a restart, reconnect the same agent session to the same project,
+viewer name and port. Studio restores the latest 100 messages, including
+confirmed answers, from a private file in `$XDG_STATE_HOME/bluejay/chat`
+(default `~/.local/state/bluejay/chat`). Registering a different session
+starts an empty conversation and replaces that snapshot. Signed-in site
+chat stays on its original socket and never uses this storage.
+
+**Not sent** means the request was refused. **Delivery unknown** means a
+request may already have reached the agent. Check the pane first. Nothing
+is replayed automatically. Choose **Resend** to submit a new request with
+the original page, selection and reply context. A late reply can still
+answer the original unknown request once. The Studio tab also remembers
+outgoing questions awaiting a server receipt through a reload.
 
 Every prompt includes its request ID and reply command. Use the preview's
 `/mcp` tools `current_channel` and `post_chat({replyTo, text})` or pipe the

@@ -243,3 +243,162 @@ test("Studio restores an open dictation draft through reload and a server restar
   await launch.click();
   assert.equal(await input.inputValue(),"Please change the charst");
 });
+
+test("Studio recovers a private disk snapshot, never replays, and accepts one late answer", {timeout:60000}, async t=>{
+  let server = await start("example",0);
+  t.after(()=>server.close());
+  const url = server.resolvedUrls!.local[0];
+  const browser = await chromium.launch({executablePath:process.env.BLUEJAY_CHROME ?? "/usr/bin/google-chrome"});
+  t.after(()=>browser.close());
+  const requests:any[] = [];
+  async function register(session:string) {
+    const bridge = new WebSocket(url.replace("http:", "ws:")+"__bluejay/bridge");
+    t.after(()=>bridge.terminate());
+    await once(bridge,"open");
+    bridge.on("message",raw=>requests.push(JSON.parse(raw.toString())));
+    bridge.send(JSON.stringify({session,name:session}));
+    return bridge;
+  }
+  async function reply(replyTo:string,text:string,session="Owner") {
+    const response = await fetch(url+"__bluejay/reply",{
+      method:"POST",headers:{"content-type":"application/json","x-bluejay-hook":"1"},
+      body:JSON.stringify({session,replyTo,text}),
+    });
+    return response.status;
+  }
+  async function open() {
+    const page = await browser.newPage();
+    page.setDefaultTimeout(10000);
+    await page.goto(url);
+    await page.getByRole("button",{name:"Chat",exact:true}).click();
+    await page.getByText("Owner",{exact:true}).waitFor();
+    return page;
+  }
+  let bridge = await register("Owner");
+  let page = await open();
+  const send = async (text:string)=>{
+    const input = page.getByRole("textbox",{name:"Message"});
+    await input.fill(text);
+    const wire = once(bridge,"message");
+    await input.press("Enter");
+    await wire;
+  };
+  await send("One");
+  assert.equal(await reply(requests[0].id,"Confirmed"),200);
+  await send("Two");
+  bridge.send(JSON.stringify({id:requests[1].id,status:"Failed",delivery:"unsent",detail:"Refused"}));
+  await page.getByText("Not sent").waitFor();
+  await send("Three");
+  bridge.terminate();
+  await page.getByText(/Delivery unknown/).waitFor();
+  bridge = await register("Owner");
+  await page.getByText("Owner",{exact:true}).waitFor();
+  await page.getByText("Confirmed",{exact:true}).waitFor();
+  await send("Four");
+  await page.close();
+  bridge.terminate();
+  await server.close();
+  server = await start("example",Number(new URL(url).port));
+  bridge = await register("Owner");
+  page = await open(); // Fresh browser context. No tab storage survives.
+  await page.getByText("Confirmed",{exact:true}).waitFor();
+  assert.equal(await page.getByText(/Delivery unknown/).count(),2);
+  assert.equal(await page.getByText("Not sent").count(),1);
+  assert.equal(requests.length,4);
+  const wire = once(bridge,"message");
+  await page.locator(".message.you").filter({hasText:"Three"}).getByRole("button",{name:"Resend"}).click();
+  await wire;
+  assert.equal(requests[4].text,"Three");
+  assert.notEqual(requests[4].id,requests[2].id);
+  assert.notEqual(requests[4].clientId,requests[2].clientId);
+  assert.equal(await reply(requests[2].id,"Late"),200);
+  assert.equal(await reply(requests[2].id,"Duplicate"),409);
+  assert.equal(await reply(requests[1].id,"Unsent"),409);
+  assert.equal(await reply(requests[4].id,"Fresh"),200);
+  await page.getByText("Fresh",{exact:true}).waitFor();
+  assert.equal(await page.getByText("Late",{exact:true}).count(),1);
+  assert.equal(requests.length,5);
+  const input = page.getByRole("textbox",{name:"Message"});
+  await input.fill("Private draft");
+  bridge.terminate();
+  await page.getByText("Disconnected",{exact:true}).waitFor();
+  bridge = await register("Replacement");
+  await page.getByText("Replacement",{exact:true}).waitFor();
+  assert.equal(await input.inputValue(),"");
+  assert.equal(await page.locator(".message.you").count(),0);
+  assert.equal(await reply(requests[3].id,"Wrong owner","Replacement"),409);
+  assert.equal(requests.length,5);
+});
+
+test("an interrupted browser send survives reload without replay and a late receipt reconciles it",async ()=>{
+  const {chatMemory} = await import("../shared/chatMemory.ts");
+  const data = new Map<string,string>();
+  const previous = Object.getOwnPropertyDescriptor(globalThis,"sessionStorage");
+  Object.defineProperty(globalThis,"sessionStorage",{configurable:true,value:{
+    getItem:(key:string)=>data.get(key),setItem:(key:string,value:string)=>data.set(key,value),
+  }});
+  try {
+    const draft = chatMemory(true);
+    draft.merge({conversation:"owner",messages:[]});
+    const request = {clientId:"local",page:"chart",text:"Interrupted"};
+    draft.record(request,true);
+    const restored = chatMemory(true);
+    const snapshot = {conversation:"owner",messages:[] as any[]};
+    restored.merge(snapshot);
+    assert.equal(snapshot.messages[0].text,request.text);
+    assert.equal(snapshot.messages[0].delivery,"unknown");
+    const echo = {conversation:"owner",messages:[{...request,id:"server",status:"Answered"}]};
+    restored.merge(echo);
+    assert.equal(echo.messages.length,1);
+    assert.equal(restored.draft.outbox?.length,0);
+    restored.record(request,true);
+    restored.reject(request.clientId);
+    assert.equal(restored.draft.outbox?.[0].delivery,"unsent");
+    assert.equal(chatMemory(false).draft.outbox,undefined);
+    restored.merge({conversation:"other",messages:[]});
+    assert.equal(restored.draft.outbox?.length,0);
+  } finally {
+    if (previous) Object.defineProperty(globalThis,"sessionStorage",previous);
+    else Reflect.deleteProperty(globalThis,"sessionStorage");
+  }
+});
+
+test("developer sockets never receive a previous account's questions or replies", {timeout:20000}, async t=>{
+  const account = new AbortController();
+  const server = await start("example",0,undefined,{
+    fetch:()=>new Response(),
+    access:request=>({mode:"developer",signal:request.headers.cookie==="account=first" ? account.signal : new AbortController().signal}),
+  });
+  t.after(()=>server.close());
+  const url = server.resolvedUrls!.local[0];
+  const ws = url.replace("http:","ws:");
+  const bridge = new WebSocket(ws+"__bluejay/bridge");
+  t.after(()=>bridge.terminate());
+  await once(bridge,"open");
+  bridge.send(JSON.stringify({session:"site",name:"Agent"}));
+  const next = async (socket:WebSocket)=>JSON.parse(String((await once(socket,"message"))[0]));
+  async function connect(name:string) {
+    const socket = new WebSocket(ws+"api/chat",{origin:new URL(url).origin,headers:{cookie:"account="+name}});
+    t.after(()=>socket.terminate());
+    let state = await next(socket);
+    if (!state.connected) state = await next(socket);
+    assert.deepEqual(state.messages,[]);
+    assert.deepEqual(state.pending,[]);
+    return socket;
+  }
+  const first = await connect("first");
+  const wire = next(bridge);
+  first.send(JSON.stringify({page:"home",text:"Private"}));
+  const request = await wire;
+  const second = await connect("second");
+  account.abort();
+  const snapshot = next(second);
+  const result = await fetch(url+"__bluejay/reply",{
+    method:"POST",headers:{"content-type":"application/json","x-bluejay-hook":"1"},
+    body:JSON.stringify({session:"site",replyTo:request.id,text:"Private reply"}),
+  });
+  assert.equal(result.status,200);
+  assert.deepEqual((await snapshot).messages,[]);
+  const {readdir} = await import("node:fs/promises");
+  assert.deepEqual(await readdir(process.env.XDG_STATE_HOME!),[]);
+});
