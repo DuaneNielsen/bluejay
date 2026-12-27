@@ -110,7 +110,7 @@ sys.exit(1)
   t.after(()=>viewer.terminate());
   const next = async () => JSON.parse(String((await once(viewer,"message"))[0]));
   await next();
-  const bridge = spawn(process.execPath,["chat/herdr/bridge.mjs",url.port],{env:{
+  const bridge = spawn(process.execPath,["chat/codex/bridge.mjs",url.port],{env:{
     PATH:"/usr/bin:/bin",HERDR_ENV:"1",HERDR_PANE_ID:"w1:test",HERDR_BIN_PATH:cli,CODEX_HOME:dir,
   },stdio:"inherit"});
   t.after(()=>{bridge.kill()});
@@ -129,3 +129,64 @@ sys.exit(1)
   assert.match(failed.detail,/Delivery unknown/);
   assert.equal(steered.length,3);
 });
+
+for (const kind of ["claude","antigravity","other"]) {
+  test(`Herdr delivers to ${kind} after idle and accepts a CLI reply without hooks`, {timeout:15000}, async t => {
+    const dir = await mkdtemp("/tmp/bj-agent-");
+    t.after(()=>rm(dir,{recursive:true,force:true}));
+    const server = await start("example",0);
+    t.after(()=>server.close());
+    const url = new URL(server.resolvedUrls!.local[0]);
+    await writeFile(dir+"/zenity", '#!/bin/sh\necho "$PORT"\n', {mode:0o700});
+    await writeFile(dir+"/herdr", `#!/usr/bin/python3
+import json,os,sys
+from pathlib import Path
+args=sys.argv[1:]
+if args==["agent","get","w1:test"]:
+    print(json.dumps({"result":{"agent":{"pane_id":"w1:test","agent_status":"working",
+        "agent_session":{"agent":os.environ["KIND"],"value":"fixture-session"}}}}))
+    sys.exit()
+assert args[:3]==["agent","prompt","w1:test"]
+assert args[4:]==["--guard-session","fixture-session"]
+marker=Path(__file__).with_name("seen")
+if not marker.exists():
+    marker.touch()
+    print(json.dumps({"error":{"code":"guard_not_idle"}}),file=sys.stderr)
+    sys.exit(1)
+if args[3].endswith("Changed session"):
+    print(json.dumps({"error":{"code":"guard_session_mismatch"}}),file=sys.stderr)
+    sys.exit(1)
+assert args[3].endswith("Hello!")
+assert '"selected":"oslo"' in args[3]
+assert "PORT="+os.environ["PORT"]+" node " in args[3]
+assert "Codex" not in args[3]
+`,{mode:0o700});
+    const viewer = new WebSocket(url.href.replace("http:","ws:")+"__bluejay/chat",{origin:url.origin});
+    t.after(()=>viewer.terminate());
+    const next = async () => JSON.parse(String((await once(viewer,"message"))[0]));
+    await next();
+    const env = {PATH:dir+":/usr/bin:/bin",HERDR_ENV:"1",HERDR_BIN_PATH:dir+"/herdr",
+      HERDR_PANE_ID:"w1:test",KIND:kind,PORT:url.port};
+    const bridge = spawn(process.execPath,["chat/herdr/bridge.mjs",kind==="claude"?"--choose-port":url.port],{env,stdio:"inherit"});
+    t.after(()=>bridge.kill());
+    assert.equal((await next()).agent,kind);
+    viewer.send(JSON.stringify({text:"Hello!",page:"stations",selected:"oslo"}));
+    const request = (await next()).messages[0];
+    assert.equal(request.status,"Sending");
+    assert.equal((await next()).messages[0].status,"Waiting for agent");
+    assert.equal((await next()).messages[0].status,"Sent");
+    const reply = spawn(process.execPath,["chat/client.ts",request.id],{env});
+    const answer = next();
+    const exit = once(reply,"exit");
+    reply.stdin.end("Hello from the pane");
+    assert.equal((await exit)[0],0);
+    const result = (await answer).messages.at(-1);
+    assert.equal(result.replyTo,request.id);
+    assert.equal(result.text,"Hello from the pane");
+    viewer.send(JSON.stringify({text:"Changed session",page:"stations"}));
+    assert.equal((await next()).messages.at(-1).status,"Sending");
+    const failed = (await next()).messages.at(-1);
+    assert.equal(failed.status,"Failed");
+    assert.equal(failed.detail,"guard_session_mismatch");
+  });
+}

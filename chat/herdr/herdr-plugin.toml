@@ -1,9 +1,15 @@
 id = "bluejay.chat"
 name = "Blue Jay Chat"
-version = "0.1.0"
+version = "0.2.0"
 min_herdr_version = "0.9.5"
-description = "Connect one Codex pane to a local Blue Jay preview"
+description = "Connect a Herdr agent pane to a local Blue Jay preview"
 platforms = ["linux"]
+
+[[actions]]
+id = "connect"
+title = "Blue Jay: connect this pane by port…"
+contexts = ["pane"]
+command = ["node", "bridge.mjs", "--choose-port"]
 
 [[actions]]
 id = "cards"
