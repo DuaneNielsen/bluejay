@@ -336,7 +336,7 @@ test("Studio recovers a private disk snapshot, never replays, and accepts one la
       if (this.url.endsWith("/__bluejay/chat")) {
         WebSocket.prototype.send = send;
         this.close();
-      } else send.call(this,data);
+      } else Reflect.apply(send,this,[data]);
     };
   });
   await input.fill("Lost receipt");
