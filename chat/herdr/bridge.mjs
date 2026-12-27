@@ -47,8 +47,8 @@ export async function connect(steer) {
   };
   async function deliver(event, until) {
     const {id,text,page,selected,channel,context} = JSON.parse(event.data);
-    const notify = (status,detail) => {
-      if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({id,status,detail}));
+    const notify = (status,detail,delivery) => {
+      if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({id,status,detail,delivery}));
     };
     const prompt = [
       "[BlueJay " + port + " " + id + "]",
@@ -62,7 +62,7 @@ export async function connect(steer) {
     // Retry only explicit refusals, never an ambiguous timeout after submission.
     let waiting = false;
     while (socket.readyState === WebSocket.OPEN) {
-      if (Date.now() >= until) return notify("Failed","Timed out waiting for the pane.");
+      if (Date.now() >= until) return notify("Failed","Timed out waiting for the pane.","unsent");
       try {
         await run(binary, ["agent","prompt",pane,prompt,"--guard-session",session], {timeout:10000});
         notify("Sent");
@@ -71,7 +71,7 @@ export async function connect(steer) {
         let code;
         try { code = JSON.parse(err.stderr).error.code; } catch { /* unknown outcome */ }
         if (!busy.has(code) || Date.now() >= until) {
-          notify("Failed", code || "Delivery unknown. Check the pane before resending.");
+          notify("Failed", code || "Delivery unknown. Check the pane before resending.",code ? "unsent" : "unknown");
           if (code === "guard_session_mismatch" || code === "guard_session_unknown") socket.close();
           return;
         }
@@ -79,7 +79,7 @@ export async function connect(steer) {
           const current = await run(binary, ["agent","get",pane], {timeout:3000})
             .then(info => JSON.parse(info.stdout).result.agent).catch(() => null);
           if (current && (current.pane_id !== pane || current.agent_session?.value !== session)) {
-            notify("Failed","guard_session_mismatch");
+            notify("Failed","guard_session_mismatch","unsent");
             socket.close();
             return;
           }

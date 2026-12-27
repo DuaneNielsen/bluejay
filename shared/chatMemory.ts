@@ -2,11 +2,11 @@
 type Sizes = Partial<Record<"chat"|"tour",{width:string;height:string}>>;
 type Draft = {
   open?:boolean; text?:string; focus?:boolean; start?:number; end?:number;
-  sizes?:Sizes; awaiting?:string;
+  sizes?:Sizes; conversation?:string; outbox?:any[];
 };
 export function chatMemory(enabled:boolean) {
   const key = "bluejay:studio:composer";
-  const historyKey = key+":history";
+
   function read(name:string) {
     try { return enabled ? JSON.parse(sessionStorage.getItem(name) ?? "null") : null; }
     catch { return null; }
@@ -23,25 +23,26 @@ export function chatMemory(enabled:boolean) {
   }
   function capture(field:HTMLTextAreaElement) {
     update({text:field.value, start:field.selectionStart,end:field.selectionEnd,
-      focus:document.activeElement===field, awaiting:field.value===draft.text ? draft.awaiting : undefined});
+      focus:document.activeElement===field});
   }
-  // A server restart loses its in-memory history. Keep a display-only copy
-  // for this agent session. Never re-submit a cached question.
+  // Only retain sends without a server receipt. A late echo replaces the
+  // local placeholder even when a reconnect changed the server message ID.
   function merge(data:{conversation?:string;messages:any[]}) {
     if (!enabled || !data.conversation) return;
-    const prior = read(historyKey);
-    const messages = new Map<string,any>();
-    if (prior?.conversation===data.conversation) {
-      for (const item of prior.messages) {
-        if (["Sending","Waiting for agent","Sent"].includes(item.status)) {
-          item.status="Delivery unknown";
-        }
-        messages.set(item.id,item);
-      }
+    if (draft.conversation !== data.conversation) {
+      update({conversation:data.conversation,text:"",start:0,end:0,focus:false,outbox:[]});
     }
-    for (const item of data.messages) messages.set(item.id,item);
-    data.messages = [...messages.values()].slice(-100);
-    save(historyKey,{conversation:data.conversation,messages:data.messages});
+    const receipts = new Set(data.messages.map(m=>m.clientId));
+    const outbox = (draft.outbox ?? []).filter(m=>!receipts.has(m.clientId));
+    if (outbox.length !== draft.outbox?.length) update({outbox});
+    data.messages = [...data.messages,...outbox].slice(-100);
   }
-  return {draft,update,capture,merge};
+  function record(request:{clientId:string}, clear:boolean) {
+    const item = {...request,id:request.clientId,from:"you",delivery:"unknown"};
+    update({outbox:[...draft.outbox ?? [],item].slice(-100),...(clear ? {text:"",start:0,end:0} : {})});
+  }
+  function reject(id:string) {
+    update({outbox:draft.outbox?.map(m=>m.clientId===id ? {...m,delivery:"unsent"} : m)});
+  }
+  return {draft,update,capture,merge,record,reject};
 }
