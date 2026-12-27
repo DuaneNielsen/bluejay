@@ -46,7 +46,7 @@ export async function start(directory: string, port: number, comparison?: string
       configureServer(vite) {
         if (!(vite.httpServer instanceof Server)) throw new Error("Expected a local HTTP server");
         attachBrowsers(vite.httpServer, control, true, api?.access);
-        chat.attach(vite.httpServer, api?.access);
+        chat.attach(vite.httpServer, api?.access, !api || api.studio ? root : undefined);
         vite.middlewares.use((req, res, next) => {
           if ((api && req.url?.startsWith("/api/")) || ["/mcp", "/__bluejay/reply"].includes(req.url?.split("?")[0] ?? "")) return handle(req, res);
           next();
