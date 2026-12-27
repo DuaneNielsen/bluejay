@@ -328,7 +328,29 @@ test("Studio recovers a private disk snapshot, never replays, and accepts one la
   assert.equal(await input.inputValue(),"");
   assert.equal(await page.locator(".message.you").count(),0);
   assert.equal(await reply(requests[3].id,"Wrong owner","Replacement"),409);
+  // Simulate a socket dropping after the browser accepted the send but
+  // before the server could record it. A reconnect must not replay it.
+  await page.evaluate(()=>{
+    const send = WebSocket.prototype.send;
+    WebSocket.prototype.send = function(data) {
+      if (this.url.endsWith("/__bluejay/chat")) {
+        WebSocket.prototype.send = send;
+        this.close();
+      } else send.call(this,data);
+    };
+  });
+  await input.fill("Lost receipt");
+  await input.press("Enter");
+  await page.getByText(/Delivery unknown/).waitFor();
+  await page.getByText("Replacement",{exact:true}).waitFor();
+  await page.reload();
+  await page.getByText("Lost receipt",{exact:true}).waitFor();
   assert.equal(requests.length,5);
+  const retry = once(bridge,"message");
+  await page.getByRole("button",{name:"Resend"}).click();
+  await retry;
+  assert.equal(requests.length,6);
+  assert.equal(requests[5].text,"Lost receipt");
 });
 
 test("an interrupted browser send survives reload without replay and a late receipt reconciles it",async ()=>{
