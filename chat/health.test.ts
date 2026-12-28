@@ -34,11 +34,9 @@ test("a live relay with a lost target reports an outage and reconnects without r
     assert.doesNotMatch(JSON.stringify(down),/private|Fixture/);
     await page.locator(".launch").click();
     assert.ok(await input.isDisabled());
+    const request = once(bridge,"message");
     await page.getByRole("button",{name:"Reconnect",exact:true}).click();
-    await onceOrObserved();
-    async function onceOrObserved() {
-      if (!frames.length) await once(bridge,"message");
-    }
+    await request;
     assert.deepEqual(frames,[{type:"reconnect"}]);
     bridge.send(JSON.stringify({type:"health",state:"ready"}));
     await page.locator(".chat-box textarea:enabled").waitFor();

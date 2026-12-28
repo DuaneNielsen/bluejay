@@ -382,6 +382,12 @@ Send `{"type":"health","state":"ready"}` at least every 20 seconds and
 then report fresh health or register a new session on a new socket.
 Adapters without this capability receive only regular chat frames.
 
+The bundled Herdr adapter checks its pinned pane and session every 15 seconds.
+On an explicit reconnect it can follow the originally registered agent name to
+a new pane and session. Unnamed agents must return to the original binding
+or be registered again by the operator. A missing agent is not selected by
+window focus. The original session guard still applies to each delivery.
+
 If a relay process is absent, a supervisor can use the reconnect event to
 start it. The Studio server never runs a shell command supplied by a browser.
 A request is not proof of recovery. Alert routing, retry policy, and service

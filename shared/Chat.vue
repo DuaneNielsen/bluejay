@@ -136,6 +136,7 @@ function connect() {
     sending = "";
     showOutbox();
     recovery.value = "";
+    state.value.health = undefined;
     state.value.connected = false;
     retry = window.setTimeout(connect, 1500);
   };

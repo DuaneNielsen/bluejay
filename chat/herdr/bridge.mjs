@@ -41,6 +41,7 @@ function bind(port,agent,steer) {
   const busy = new Set(["guard_not_idle","guard_input_not_empty","guard_input_unverifiable","agent_blocked","agent_not_ready"]);
   let nextAgent;
   let checking = false;
+  let requested = false;
   let unavailable = false;
   let heartbeat;
   function report(state) {
@@ -49,7 +50,11 @@ function bind(port,agent,steer) {
       socket.send(JSON.stringify({type:"health",state}));
   }
   async function check(reconnect=false) {
-    if (checking || socket.readyState!==WebSocket.OPEN) return;
+    if (socket.readyState!==WebSocket.OPEN) return;
+    if (checking) {
+      requested ||= reconnect;
+      return;
+    }
     checking = true;
     try {
       // Only an explicit request can follow a stable name to a new session.
@@ -69,6 +74,10 @@ function bind(port,agent,steer) {
       report("unavailable");
     } finally {
       checking = false;
+      if (requested) {
+        requested = false;
+        void check(true);
+      }
     }
   }
   socket.onopen = () => {
