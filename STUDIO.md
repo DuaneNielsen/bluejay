@@ -337,3 +337,52 @@ after rendering a public developer panel with a stable data-bj key.
 Use a stable record ID for rowKey. Avoid panels containing secrets because
 the selected label can be included in chat. Shift-hover previews the target.
 Explicit data-bj targets retain their existing keys.
+
+## Detect and recover a lost chat target
+
+The Studio chat button shows **Offline** when the browser loses Studio, the
+relay goes away, or the relay cannot reach its target. Open chat and choose
+**Reconnect**. A busy agent can still receive queued work and is not an outage.
+Reconnect never resends a prompt. Check delivery before resending anything.
+The same conversation keeps its draft. A different session starts a separate
+conversation and does not inherit drafts or pending sends.
+
+### Local monitoring
+
+On the Studio loopback port, read health without reading the transcript.
+Use the second command to request recovery, then check health again.
+
+```sh
+curl -fsS http://127.0.0.1:17420/__bluejay/chat/health
+curl -fsS -X POST -H 'X-Bluejay-Reconnect: 1' http://127.0.0.1:17420/__bluejay/chat/reconnect
+```
+
+Studio writes one JSON line per state change (`studio.chat.connection`) and
+one per accepted request (`studio.chat.reconnect`). The health fields are
+`state`, `connected`, `changedAt` and `checkedAt` (UTC ISO timestamps,
+null for no target check). Events also include `event`, `at` and `port`.
+No message, session ID or user data is needed. Read the endpoint at startup
+and after interruptions. A failed HTTP probe means Studio itself may be down.
+Monitor only instances where chat is expected.
+
+| State | Meaning |
+| --- | --- |
+| ready | A relay reports a reachable target |
+| unverified | A legacy relay is attached but does not report target health |
+| unavailable | The relay reports that its target is unreachable or has changed |
+| stale | No target update for 45 seconds |
+| offline | No relay is attached |
+
+### Adapter contract
+
+Add `"health":true` to the existing registration after validating the target.
+Send `{"type":"health","state":"ready"}` at least every 20 seconds and
+`{"type":"health","state":"unavailable"}` on target loss. Handle
+`{"type":"reconnect"}` as a control frame, never as chat. Verify the target,
+then report fresh health or register a new session on a new socket.
+Adapters without this capability receive only regular chat frames.
+
+If a relay process is absent, a supervisor can use the reconnect event to
+start it. The Studio server never runs a shell command supplied by a browser.
+A request is not proof of recovery. Alert routing, retry policy, and service
+management belong to the operator.
