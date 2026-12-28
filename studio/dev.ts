@@ -21,7 +21,19 @@ export async function start(directory: string, port: number, comparison?: string
     const origin = request.headers.get("origin");
     if (!/^(localhost|127\.0\.0\.1):\d+$/.test(host) || (origin && origin !== "http://" + host))
       return new Response("Invalid host or origin", { status: 403 });
-    if (new URL(request.url).pathname === "/__bluejay/reply") {
+    const path = new URL(request.url).pathname;
+    if (path === "/__bluejay/chat/health" || path === "/__bluejay/chat/reconnect") {
+      if (api && !api.studio) return new Response(null,{status:404});
+      if (path.endsWith("/health") && request.method==="GET")
+        return Response.json(chat.connection(),{headers:{"Cache-Control":"no-store"}});
+      if (path.endsWith("/reconnect") && !origin && request.method==="POST" &&
+          request.headers.get("x-bluejay-reconnect")==="1") {
+        const requested = chat.reconnect();
+        return Response.json({requested,...chat.connection()},{status:requested ? 202 : 200});
+      }
+      return new Response(null,{status:403});
+    }
+    if (path === "/__bluejay/reply") {
       if (origin || request.method !== "POST" || request.headers.get("x-bluejay-hook") !== "1")
         return new Response(null, {status:403});
       return chat.callback(request);
@@ -48,7 +60,7 @@ export async function start(directory: string, port: number, comparison?: string
         attachBrowsers(vite.httpServer, control, true, api?.access);
         chat.attach(vite.httpServer, api?.access, !api || api.studio ? root : undefined);
         vite.middlewares.use((req, res, next) => {
-          if ((api && req.url?.startsWith("/api/")) || ["/mcp", "/__bluejay/reply"].includes(req.url?.split("?")[0] ?? "")) return handle(req, res);
+          if ((api && req.url?.startsWith("/api/")) || ["/mcp", "/__bluejay/reply", "/__bluejay/chat/health", "/__bluejay/chat/reconnect"].includes(req.url?.split("?")[0] ?? "")) return handle(req, res);
           next();
         });
       },

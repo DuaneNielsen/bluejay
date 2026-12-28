@@ -63,7 +63,8 @@ function clearDraft() {
   draft.value = "";
   memory.update({text:"",start:0,end:0});
 }
-const state = ref({supportsReplyContext:false,connected:false, agent:"", pane:"", messages:[] as any[]});
+const recovery = ref("");
+const state = ref({health:undefined as {state:string}|undefined,supportsReplyContext:false,connected:false, agent:"", pane:"", messages:[] as any[]});
 // Only show the exchange belonging to the current caption. The full
 // conversation stays in the same channel, including previous tour steps.
 const visibleMessages = computed(() => {
@@ -79,6 +80,15 @@ let socket: WebSocket;
 let retry: number;
 function bottom() {
   nextTick(() => { if (log.value) log.value.scrollTop = log.value.scrollHeight; });
+}
+function reconnect() {
+  if (socket.readyState===WebSocket.OPEN) {
+    socket.send(JSON.stringify({type:"reconnect"}));
+    recovery.value = "Reconnect requested. Waiting for the agent.";
+  } else if (socket.readyState===WebSocket.CLOSED) {
+    clearTimeout(retry);
+    connect();
+  }
 }
 function connect() {
   socket = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + (props.mode ? "/api/chat" : "/__bluejay/chat"));
@@ -117,6 +127,7 @@ function connect() {
         Object.assign(message, readQuote(message.text));
       }
     }
+    if (data.connected) recovery.value = "";
     state.value = data;
     bottom();
   };
@@ -124,6 +135,7 @@ function connect() {
     if (event.code === 4001) return location.reload();
     sending = "";
     showOutbox();
+    recovery.value = "";
     state.value.connected = false;
     retry = window.setTimeout(connect, 1500);
   };
@@ -229,13 +241,14 @@ function dispatch({page,selected,text,context}:any, clear=false) {
 </script>
 
 <template>
-  <button v-if="!open && !guiding" class="launch" @click="show" aria-live="polite">
+  <button v-if="!open && !guiding" class="launch" :aria-description="studio && !state.connected ? 'Chat offline' : undefined" @click="show" aria-live="polite">
     <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor"
          stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
       <path d="M6 4h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-8l-6 4v-5a3 3 0 0 1-1-2V7a3 3 0 0 1 3-3Z"/>
       <path d="M8 11h.1m3.9 0h.1m3.9 0h.1" />
     </svg>
     {{ tour.paused ? 'Chat · Tour paused' : props.mode === 'assistant' ? 'Assistant' : props.mode === 'developer' ? 'Developer chat' : 'Chat' }}
+    <span v-if="studio && !state.connected" class="offline" aria-hidden="true">Offline</span>
     <i v-if="unread" aria-label="New message"></i>
   </button>
   <component v-else :is="guiding ? TourCallout : 'div'" :key="guiding ? 'caption' : 'conversation'">
@@ -275,9 +288,14 @@ function dispatch({page,selected,text,context}:any, clear=false) {
           </svg>
         </button>
       </div>
+      <div v-if="studio && !state.connected" class="recovery" role="status">
+        <span>{{ recovery || (state.health?.state === 'unavailable' ? 'Agent unavailable.' :
+          state.health?.state === 'stale' ? 'Agent stopped responding.' : 'Chat offline.') }}</span>
+        <button type="button" @click="reconnect">Reconnect</button>
+      </div>
       <div v-if="!guiding || visibleMessages.length" class="log" ref="log" role="log">
-        <p v-if="!state.connected">Waiting for a chat provider to connect.</p>
-        <p v-else-if="!state.messages.length">Ask about this view. Shift-click a widget to include it.</p>
+        <p v-if="!state.connected && !studio">Waiting for a chat provider to connect.</p>
+        <p v-else-if="state.connected && !state.messages.length">Ask about this view. Shift-click a widget to include it.</p>
         <div v-if="example && !guiding && !tour.paused" class="message agent">
           <div>{{ example.title }}</div>
           <button class="start" @click="session.present(example)">Walk me through</button>
@@ -335,6 +353,8 @@ function dispatch({page,selected,text,context}:any, clear=false) {
 button { background: var(--chat-panel,white); color: var(--accent); font: inherit; font-weight: 600; border: 1px solid var(--line); cursor:pointer; padding:8px 12px; border-radius:12px }
 .launch { display:flex; align-items:center; gap:8px; border-radius:22px; padding:10px 16px }
 
+.offline { background:#fde6dd; color:#842c10; padding:2px 7px; border-radius:1em; font-size:12px }
+.recovery { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding:8px 12px; border-bottom:1px solid var(--line); font-size:14px }
 .launch i { background:#ed8235; width:8px; height:8px; border-radius:50% }
 .invitation { display:grid; justify-items:start; gap:8px; margin-top:10px; padding-top:10px; border-top:1px solid var(--line) }
 .invitation button { display:flex; align-items:center; gap:8px; background:var(--accent); color:var(--chat-on-accent,white); border:0 }
