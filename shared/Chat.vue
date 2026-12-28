@@ -289,7 +289,7 @@ function dispatch({page,selected,text,context}:any, clear=false) {
           </svg>
         </button>
       </div>
-      <div v-if="studio && !state.connected" class="recovery" role="status">
+      <div v-if="!guiding && studio && !state.connected" class="recovery" role="status">
         <span>{{ recovery || (state.health?.state === 'unavailable' ? 'Agent unavailable.' :
           state.health?.state === 'stale' ? 'Agent stopped responding.' : 'Chat offline.') }}</span>
         <button type="button" @click="reconnect">Reconnect</button>
