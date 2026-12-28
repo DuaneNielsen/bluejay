@@ -30,11 +30,63 @@ export async function connect(steer) {
   if (agent.pane_id !== pane || typeof session !== "string" || !session.trim())
     throw Error("Select a Herdr agent pane with a recorded session");
 
+  bind(port,agent,steer);
+}
+
+function bind(port,agent,steer) {
+  const pane = agent.pane_id;
+  const session = agent.agent_session.value;
   const socket = new WebSocket("ws://127.0.0.1:" + port + "/__bluejay/bridge");
   const cli = fileURLToPath(new URL("../client.ts", import.meta.url));
   const busy = new Set(["guard_not_idle","guard_input_not_empty","guard_input_unverifiable","agent_blocked","agent_not_ready"]);
-  socket.onopen = () => socket.send(JSON.stringify({name:agent.name || agent.agent_session.agent || "Herdr agent",pane,session}));
+  let nextAgent;
+  let checking = false;
+  let requested = false;
+  let unavailable = false;
+  let heartbeat;
+  function report(state) {
+    unavailable = state==="unavailable";
+    if (socket.readyState===WebSocket.OPEN)
+      socket.send(JSON.stringify({type:"health",state}));
+  }
+  async function check(reconnect=false) {
+    if (socket.readyState!==WebSocket.OPEN) return;
+    if (checking) {
+      requested ||= reconnect;
+      return;
+    }
+    checking = true;
+    try {
+      // Only an explicit request can follow a stable name to a new session.
+      const target = reconnect && agent.name ? agent.name : pane;
+      const info = await run(binary,["agent","get",target],{timeout:5000});
+      const current = JSON.parse(info.stdout).result.agent;
+      if (!current.pane_id || !current.agent_session?.value ||
+          (agent.name && current.name!==agent.name)) return report("unavailable");
+      if (current.pane_id===pane && current.agent_session.value===session)
+        return report("ready");
+      report("unavailable");
+      if (reconnect && agent.name) {
+        nextAgent = current;
+        socket.close(1000);
+      }
+    } catch {
+      report("unavailable");
+    } finally {
+      checking = false;
+      if (requested) {
+        requested = false;
+        void check(true);
+      }
+    }
+  }
+  socket.onopen = () => {
+    heartbeat = setInterval(()=>check(),15000);
+    socket.send(JSON.stringify({health:true,name:agent.name || agent.agent_session.agent || "Herdr agent",pane,session}));
+  };
   socket.onclose = event => {
+    clearInterval(heartbeat);
+    if (nextAgent) return bind(port,nextAgent,steer);
     if (event.code === 1008) console.error(event.reason);
     process.exitCode = event.code === 1000 ? 0 : 1;
   };
@@ -42,6 +94,7 @@ export async function connect(steer) {
   // Serialize submissions only. Answers can arrive in any order.
   let delivery = Promise.resolve();
   socket.onmessage = event => {
+    if (JSON.parse(event.data).type==="reconnect") return check(true);
     const until = Date.now() + 120000;
     delivery = delivery.then(() => deliver(event, until)).catch(err => console.error(err.message));
   };
@@ -62,6 +115,7 @@ export async function connect(steer) {
     // Retry only explicit refusals, never an ambiguous timeout after submission.
     let waiting = false;
     while (socket.readyState === WebSocket.OPEN) {
+      if (unavailable) return notify("Failed","Agent unavailable","unsent");
       if (Date.now() >= until) return notify("Failed","Timed out waiting for the pane.","unsent");
       try {
         await run(binary, ["agent","prompt",pane,prompt,"--guard-session",session], {timeout:10000});
@@ -72,7 +126,8 @@ export async function connect(steer) {
         try { code = JSON.parse(err.stderr).error.code; } catch { /* unknown outcome */ }
         if (!busy.has(code) || Date.now() >= until) {
           notify("Failed", code || "Delivery unknown. Check the pane before resending.",code ? "unsent" : "unknown");
-          if (code === "guard_session_mismatch" || code === "guard_session_unknown") socket.close();
+          if (["agent_not_found","pane_not_found","guard_session_mismatch","guard_session_unknown"].includes(code))
+            report("unavailable");
           return;
         }
         if (steer && code === "guard_not_idle") {
@@ -80,7 +135,7 @@ export async function connect(steer) {
             .then(info => JSON.parse(info.stdout).result.agent).catch(() => null);
           if (current && (current.pane_id !== pane || current.agent_session?.value !== session)) {
             notify("Failed","guard_session_mismatch","unsent");
-            socket.close();
+            report("unavailable");
             return;
           }
           if (current?.agent_status === "working") {

@@ -1,5 +1,6 @@
 import {bindSession, type Access, type SiteBackend} from "../studio/access.ts";
 import {replyContext} from "../shared/reply.ts";
+import {ChatHealth} from "./health.ts";
 import {randomUUID} from "node:crypto";
 import {interrupt, key, studioHistory, type Message} from "./history.ts";
 import type {Server} from "node:http";
@@ -7,7 +8,8 @@ import {WebSocket, WebSocketServer} from "ws";
 import * as z from "zod/v4";
 import type {McpServer} from "@modelcontextprotocol/server";
 
-const registration = z.object({name:z.string().trim().min(1).max(80), session:z.string().min(1), pane:z.string().min(1).optional()});
+const report = z.object({type:z.literal("health"),state:z.enum(["ready","unavailable"])});
+const registration = z.object({health:z.boolean().optional(),name:z.string().trim().min(1).max(80), session:z.string().min(1), pane:z.string().min(1).optional()});
 const outgoing = z.object({conversation:z.string().optional(),clientId:z.string().uuid().optional(),context:replyContext.optional(), text:z.string().trim().min(1).max(4000), page:z.string(), selected:z.string().optional()});
 export type Question = z.infer<typeof outgoing>;
 const reply = z.object({replyTo:z.string(), text:z.string().trim().min(1).max(64000)});
@@ -17,6 +19,22 @@ type Peer = z.infer<typeof registration> & {socket:WebSocket};
 // agent's backlog to a replacement adapter or retry a delivery of unknown outcome.
 export class ChatChannel {
   private peer?:Peer;
+  private studioPort?:number;
+  private health = new ChatHealth(event=>{
+    if (this.studioPort) console.info(JSON.stringify({...event,port:this.studioPort}));
+    // A transition is not a transcript write.
+    if (event.event==="studio.chat.connection") this.broadcast();
+  });
+  connection() {
+    return {schema:"studio.chat.v1",port:this.studioPort,...this.health.snapshot()};
+  }
+  reconnect() {
+    if (!this.studioPort || this.connection().state==="ready") return false;
+    this.health.request();
+    if (this.peer?.health && this.peer.socket.readyState===WebSocket.OPEN)
+      this.peer.socket.send(JSON.stringify({type:"reconnect"}));
+    return true;
+  }
   private viewers = new Set<WebSocket>();
   private history?:ReturnType<typeof studioHistory>;
   private conversation?:string;
@@ -31,11 +49,18 @@ export class ChatChannel {
     const visible = (item:Message) => !viewer || !!this.history || this.recipients.get(item)===viewer;
     const pending = [...this.pending.values()].filter(p=>visible(p.message)).map(p=>p.message.id);
     const conversation = this.conversation;
-    return {supportsReplyContext:true, conversation, channel:this.name, connected:!!this.peer, agent:this.peer?.name, pane:this.peer?.pane,
+    const health = this.connection();
+    return {supportsReplyContext:true, conversation, channel:this.name, connected:health.connected, health, agent:this.peer?.name, pane:this.peer?.pane,
       current:pending[0], pending, messages:this.messages.filter(visible)};
   }
-  private publish() {
+  private save() {
     if (this.conversation) this.history?.save(this.conversation,this.messages);
+  }
+  private publish() {
+    this.save();
+    this.broadcast();
+  }
+  private broadcast() {
     for (const ws of this.viewers) if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(this.snapshot(ws)));
   }
   private take(id:string) {
@@ -98,10 +123,16 @@ export class ChatChannel {
         this.conversation = conversation;
         this.messages = this.history?.load(conversation) ?? [];
       }
-      this.publish();
+      this.health.update(this.peer.health ? "ready" : "unverified");
       socket.on("message", raw => {
+        const input = parse(raw.toString());
+        const status = report.safeParse(input);
+        if (status.success && this.peer?.health) {
+          this.health.update(status.data.state);
+          return;
+        }
         const ack = z.object({id:z.string(), status:z.enum(["Waiting for agent","Sent","Failed"]),delivery:z.enum(["unknown","unsent"]).optional(),detail:z.string().max(500).optional()})
-          .safeParse(parse(raw.toString()));
+          .safeParse(input);
         if (!ack.success) return;
         const item = this.pending.get(ack.data.id);
         if (!item) return;
@@ -117,7 +148,8 @@ export class ChatChannel {
           interrupt(message);
         }
         this.pending.clear();
-        this.publish();
+        this.save();
+        this.health.update("offline");
       });
     });
   }
@@ -128,10 +160,14 @@ export class ChatChannel {
     socket.on("message", raw => {
       if (signal?.aborted) return;
       const input = parse(raw.toString());
+      if (z.object({type:z.literal("reconnect")}).strict().safeParse(input).success) {
+        this.reconnect();
+        return;
+      }
       const data = outgoing.safeParse(input);
       const clientId = z.object({clientId:z.string().uuid()}).safeParse(input).data?.clientId;
       if (!data.success || (data.data.conversation && data.data.conversation!==this.conversation) ||
-          this.peer?.socket.readyState !== WebSocket.OPEN || this.pending.size >= 10) {
+          !this.connection().connected || this.peer?.socket.readyState !== WebSocket.OPEN || this.pending.size >= 10) {
         socket.send(JSON.stringify({clientId,error:"Message not queued. Check the connection, length or queue."}));
         return;
       }
@@ -175,7 +211,10 @@ export class ChatChannel {
   attach(server:Server, authorize?:SiteBackend["access"], studioRoot?:string) {
     if (studioRoot) server.once("listening",()=>{
       const address = server.address();
-      if (address && typeof address!=="string") this.history = studioHistory(studioRoot,this.name,address.port);
+      if (address && typeof address!=="string") {
+        this.studioPort = address.port;
+        this.history = studioHistory(studioRoot,this.name,address.port);
+      }
     });
     const sockets = new WebSocketServer({noServer:true, maxPayload:32768});
     server.on("upgrade",(req,socket,head) => {
