@@ -25,7 +25,9 @@ export class ChatChannel {
     // A transition is not a transcript write.
     if (event.event==="studio.chat.connection") this.broadcast();
   });
-  connection() { return this.health.snapshot(); }
+  connection() {
+    return {schema:"studio.chat.v1",port:this.studioPort,...this.health.snapshot()};
+  }
   reconnect() {
     if (!this.studioPort || this.connection().state==="ready") return false;
     this.health.request();
@@ -47,7 +49,8 @@ export class ChatChannel {
     const visible = (item:Message) => !viewer || !!this.history || this.recipients.get(item)===viewer;
     const pending = [...this.pending.values()].filter(p=>visible(p.message)).map(p=>p.message.id);
     const conversation = this.conversation;
-    return {supportsReplyContext:true, conversation, channel:this.name, connected:this.connection().connected, health:this.connection(), agent:this.peer?.name, pane:this.peer?.pane,
+    const health = this.connection();
+    return {supportsReplyContext:true, conversation, channel:this.name, connected:health.connected, health, agent:this.peer?.name, pane:this.peer?.pane,
       current:pending[0], pending, messages:this.messages.filter(visible)};
   }
   private save() {

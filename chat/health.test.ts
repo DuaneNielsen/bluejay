@@ -29,6 +29,8 @@ test("a live relay with a lost target reports an outage and reconnects without r
     bridge.send(JSON.stringify({type:"health",state:"unavailable"}));
     await page.locator(".launch").getByText("Offline").waitFor();
     const down = await health();
+    assert.equal(down.schema,"studio.chat.v1");
+    assert.equal(down.port,Number(new URL(url).port));
     assert.equal(down.state,"unavailable");
     assert.equal(down.connected,false);
     assert.doesNotMatch(JSON.stringify(down),/private|Fixture/);

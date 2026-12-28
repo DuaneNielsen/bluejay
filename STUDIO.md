@@ -363,7 +363,11 @@ one per accepted request (`studio.chat.reconnect`). The health fields are
 null for no target check). Events also include `event`, `at` and `port`.
 No message, session ID or user data is needed. Read the endpoint at startup
 and after interruptions. A failed HTTP probe means Studio itself may be down.
-Monitor only instances where chat is expected.
+Use an explicit list of local ports where chat is expected. Enroll a port
+after a successful JSON response with `schema: "studio.chat.v1"` and matching
+`port`. Ignore legacy HTML fallbacks during discovery. Once enrolled, treat a
+missing endpoint as a monitoring failure. Label targets in the operator's
+configuration so a missing relay still has a useful identity.
 
 | State | Meaning |
 | --- | --- |
