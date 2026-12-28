@@ -32,7 +32,11 @@ if args[2]=="old":
   const url = new URL(server.resolvedUrls!.local[0]);
   const viewer = new WebSocket(url.href.replace("http:", "ws:")+"__bluejay/chat",{origin:url.origin});
   const stream = on(viewer,"message",{signal:t.signal});
-  const next = async () => JSON.parse(String((await stream.next()).value[0]));
+  const next = async () => {
+    const frame = await stream.next();
+    assert.ok(!frame.done);
+    return JSON.parse(String(frame.value[0]));
+  };
   const bridge = spawn(process.execPath,["chat/herdr/bridge.mjs",url.port],{stdio:"inherit",
     env:{HERDR_ENV:"1",HERDR_BIN_PATH:cli,HERDR_PANE_ID:"old"}});
   const exit = once(bridge,"exit");
