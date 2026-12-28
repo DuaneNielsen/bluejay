@@ -76,7 +76,8 @@ function follow() {
     y = manual.corner ? manual.y-h : manual.y;
   } else if (target) {
     // Prefer the side of a chart point, and leave space below rows for details.
-    x = cx - w/2;
+    // Keep the center of adjacent full-width rows available for selection.
+    x = target.width > 2*w + gap ? target.right - w : cx - w/2;
     if (target.right + gap <= maxX || target.left - gap - w >= margin) {
       x = target.right + gap <= maxX ? target.right + gap : target.left - gap - w;
       y = anchor ? cy + 12 : cy - h/2;
