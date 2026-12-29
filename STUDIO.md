@@ -347,6 +347,14 @@ Reconnect never resends a prompt. Check delivery before resending anything.
 The same conversation keeps its draft. A different session starts a separate
 conversation and does not inherit drafts or pending sends.
 
+If no adapter is connected, choose **Copy reconnection instructions** and
+paste into the intended agent's terminal chat. The text includes the Studio
+port, health check and a Herdr example. It omits chat history, drafts and
+session identifiers. If clipboard access fails, select the text in the
+recovery panel. Check the connected pane before sending. A browser that has
+lost Studio itself retries automatically and cannot supply the handoff
+until it receives a fresh Studio snapshot.
+
 ### Local monitoring
 
 On the Studio loopback port, read health without reading the transcript.
@@ -386,7 +394,17 @@ Send `{"type":"health","state":"ready"}` at least every 20 seconds and
 then report fresh health or register a new session on a new socket.
 Adapters without this capability receive only regular chat frames.
 
+Studio releases a silent adapter's slot at the 45-second deadline. Expect
+a `stale` event followed by `offline`. Group these as one outage per port
+and resolve it on `ready`. An adapter reporting `unavailable` is still
+alive and retains its slot for an explicit reconnect.
+
 The bundled Herdr adapter checks its pinned pane and session every 15 seconds.
+After unexpected transport loss it retries after 1, 2, 4, 8 and 16 seconds.
+Each attempt checks the original pane and session without prompting. A ready
+heartbeat resets the budget. A changed binding, an occupied channel or a
+normal close stops automatic recovery. A dead process needs a supervisor
+or a manual connection.
 On an explicit reconnect it can follow the originally registered agent name to
 a new pane and session. Unnamed agents must return to the original binding
 or be registered again by the operator. A missing agent is not selected by
