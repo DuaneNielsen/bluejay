@@ -28,6 +28,10 @@ export class ChatChannel {
   private studioPort?:number;
   private health = new ChatHealth(event=>{
     if (this.studioPort) console.info(JSON.stringify({...event,port:this.studioPort}));
+    // A silent socket would otherwise keep the only slot indefinitely.
+    // Its normal close handler interrupts pending sends and publishes offline.
+    if (this.studioPort && event.event==="studio.chat.connection" && event.state==="stale")
+      this.peer?.socket.terminate();
     // A transition is not a transcript write.
     if (event.event==="studio.chat.connection") this.broadcast();
   });

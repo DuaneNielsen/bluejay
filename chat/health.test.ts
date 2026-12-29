@@ -45,6 +45,18 @@ test("a live relay with a lost target reports an outage and reconnects without r
     assert.equal(await input.inputValue(),"private draft");
     assert.equal((await health()).state,"ready");
     assert.equal(frames.length,1);
+    await page.context().grantPermissions(["clipboard-read","clipboard-write"]);
+    bridge.terminate();
+    const copy = page.getByRole("button",{name:"Copy reconnection instructions"});
+    await copy.click();
+    const instructions = await page.evaluate(()=>navigator.clipboard.readText());
+    assert.ok(instructions.includes("node chat/herdr/bridge.mjs "+down.port));
+    assert.ok(instructions.includes(endpoint));
+    assert.doesNotMatch(instructions,/private|Fixture/);
+    await page.evaluate(()=>Object.defineProperty(navigator,"clipboard",{value:undefined}));
+    await copy.click();
+    assert.equal(await page.getByLabel("Reconnection instructions",{exact:true}).inputValue(),instructions);
+    assert.equal(await input.inputValue(),"private draft");
   } finally {
     bridge.terminate();
     await browser.close();
@@ -68,4 +80,31 @@ test("health expires without a fresh target report and emits transitions only", 
   health.update("offline");
   t.mock.timers.tick(60000);
   assert.deepEqual(events,["ready","stale","ready","offline"]);
+});
+
+test("a silent adapter releases its slot after the heartbeat deadline", {timeout:10000}, async t=>{
+  const server = await start("example",0);
+  const url = server.resolvedUrls!.local[0];
+  const endpoint = url.replace("http:", "ws:")+"__bluejay/bridge";
+  const silent = new WebSocket(endpoint);
+  let replacement:WebSocket|undefined;
+  try {
+    await once(silent,"open");
+    t.mock.timers.enable({apis:["setTimeout"]});
+    silent.send(JSON.stringify({name:"silent",session:"one",health:true}));
+    const state = async () => (await (await fetch(url+"__bluejay/chat/health")).json()).state;
+    await t.waitFor(async()=>assert.equal(await state(),"ready"));
+    t.mock.timers.tick(45000);
+    t.mock.timers.reset();
+    await t.waitFor(()=>assert.equal(silent.readyState,WebSocket.CLOSED),{timeout:2000});
+    assert.equal(await state(),"offline");
+    replacement = new WebSocket(endpoint);
+    await once(replacement,"open");
+    replacement.send(JSON.stringify({name:"replacement",session:"two",health:true}));
+    await t.waitFor(async()=>assert.equal(await state(),"ready"));
+  } finally {
+    silent.terminate();
+    replacement?.terminate();
+    await server.close();
+  }
 });

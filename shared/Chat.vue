@@ -66,7 +66,32 @@ function clearDraft() {
   memory.update({text:"",start:0,end:0});
 }
 const recovery = ref("");
-const state = ref({health:undefined as {state:string}|undefined,supportsReplyContext:false,connected:false, agent:"", pane:"", messages:[] as any[]});
+const state = ref({health:undefined as {state:string,port?:number}|undefined,supportsReplyContext:false,connected:false, agent:"", pane:"", messages:[] as any[]});
+const manualCopy = ref(false);
+const instructions = computed(()=>{
+  const port = state.value.health?.port;
+  if (!studio || state.value.connected || state.value.health?.state!=="offline" ||
+      !port || !Number.isInteger(port) || port<1024 || port>65535 || port===7410) return "";
+  return `Reconnect this agent to Blue Jay Studio on port ${port}. Check http://127.0.0.1:${port}/__bluejay/chat/health first. ` +
+    "If the matching Studio still reports offline, attach this pane using the configured chat adapter. " +
+    `For Herdr, run node chat/herdr/bridge.mjs ${port} in the background from the Blue Jay repository in this agent's pane. ` +
+    "Verify ready and confirm the pane in Studio. Do not restart Studio or resend messages.";
+});
+async function copyInstructions() {
+  const text = instructions.value;
+  if (!text) return;
+  try {
+    await navigator.clipboard.writeText(text);
+    if (instructions.value!==text) return;
+    recovery.value = "Copied. Paste into the agent you want to connect.";
+    manualCopy.value = false;
+  } catch {
+    if (instructions.value!==text) return;
+    recovery.value = "Copy the text below and paste it into your agent.";
+    manualCopy.value = true;
+  }
+}
+watch(instructions,()=>{ manualCopy.value = false; recovery.value = ""; });
 // Only show the exchange belonging to the current caption. The full
 // conversation stays in the same channel, including previous tour steps.
 const visibleMessages = computed(() => {
@@ -86,7 +111,8 @@ function bottom() {
 function reconnect() {
   if (socket.readyState===WebSocket.OPEN) {
     socket.send(JSON.stringify({type:"reconnect"}));
-    recovery.value = "Reconnect requested. Waiting for the agent.";
+    recovery.value = instructions.value ? "Reconnect requested. If chat stays offline, paste the instructions into your agent." :
+      "Reconnect requested. Waiting for the agent.";
   } else if (socket.readyState===WebSocket.CLOSED) {
     clearTimeout(retry);
     connect();
@@ -301,8 +327,12 @@ async function dispatch({page,selected,text,context}:any, clear=false) {
       </div>
       <div v-if="!guiding && studio && !state.connected" class="recovery" role="status">
         <span>{{ recovery || (state.health?.state === 'unavailable' ? 'Agent unavailable.' :
-          state.health?.state === 'stale' ? 'Agent stopped responding.' : 'Chat offline.') }}</span>
+          state.health?.state === 'stale' ? 'Agent stopped responding.' :
+          instructions ? 'No agent connected. Paste the instructions into your agent if chat stays offline.' : 'Chat offline.') }}</span>
         <button type="button" @click="reconnect">Reconnect</button>
+        <button v-if="instructions" type="button" @click="copyInstructions">Copy reconnection instructions</button>
+        <input v-if="manualCopy && instructions" readonly aria-label="Reconnection instructions"
+               :value="instructions" @focus="($event.target as HTMLInputElement).select()">
       </div>
       <div v-if="!guiding || visibleMessages.length" class="log" ref="log" role="log">
         <p v-if="!state.connected && !studio">Waiting for a chat provider to connect.</p>
@@ -366,6 +396,7 @@ button { background: var(--chat-panel,white); color: var(--accent); font: inheri
 
 .offline { background:#fde6dd; color:#842c10; padding:2px 7px; border-radius:1em; font-size:12px }
 .recovery { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding:8px 12px; border-bottom:1px solid var(--line); font-size:14px }
+.recovery input { width:100%; padding:8px; box-sizing:border-box }
 .launch i { background:#ed8235; width:8px; height:8px; border-radius:50% }
 .invitation { display:grid; justify-items:start; gap:8px; margin-top:10px; padding-top:10px; border-top:1px solid var(--line) }
 .invitation button { display:flex; align-items:center; gap:8px; background:var(--accent); color:var(--chat-on-accent,white); border:0 }
