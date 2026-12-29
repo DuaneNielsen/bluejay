@@ -45,6 +45,18 @@ test("a live relay with a lost target reports an outage and reconnects without r
     assert.equal(await input.inputValue(),"private draft");
     assert.equal((await health()).state,"ready");
     assert.equal(frames.length,1);
+    await page.context().grantPermissions(["clipboard-read","clipboard-write"]);
+    bridge.terminate();
+    const copy = page.getByRole("button",{name:"Copy reconnection instructions"});
+    await copy.click();
+    const instructions = await page.evaluate(()=>navigator.clipboard.readText());
+    assert.ok(instructions.includes("node chat/herdr/bridge.mjs "+down.port));
+    assert.ok(instructions.includes(endpoint));
+    assert.doesNotMatch(instructions,/private|Fixture/);
+    await page.evaluate(()=>Object.defineProperty(navigator,"clipboard",{value:undefined}));
+    await copy.click();
+    assert.equal(await page.getByLabel("Reconnection instructions",{exact:true}).inputValue(),instructions);
+    assert.equal(await input.inputValue(),"private draft");
   } finally {
     bridge.terminate();
     await browser.close();

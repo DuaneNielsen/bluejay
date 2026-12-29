@@ -33,7 +33,25 @@ export async function connect(steer) {
   bind(port,agent,steer);
 }
 
-function bind(port,agent,steer) {
+// Retry transport loss only. Never follow a name or replay a prompt here.
+const backoff = [1000,2000,4000,8000,16000];
+async function retry(port,agent,steer,attempt) {
+  for (;attempt<backoff.length;attempt++) {
+    await delay(backoff[attempt]);
+    let current;
+    try {
+      const info = await run(binary,["agent","get",agent.pane_id],{timeout:5000});
+      current = JSON.parse(info.stdout).result.agent;
+    } catch { continue; }
+    if (current?.pane_id!==agent.pane_id || current.agent_session?.value!==agent.agent_session.value ||
+        (agent.name && current.name!==agent.name)) break;
+    return bind(port,agent,steer,attempt+1);
+  }
+  console.error("Chat disconnected. Connect again from the intended agent pane.");
+  process.exitCode = 1;
+}
+
+function bind(port,agent,steer,attempt=0) {
   const pane = agent.pane_id;
   const session = agent.agent_session.value;
   const socket = new WebSocket("ws://127.0.0.1:" + port + "/__bluejay/bridge");
@@ -46,8 +64,11 @@ function bind(port,agent,steer) {
   let heartbeat;
   function report(state) {
     unavailable = state==="unavailable";
-    if (socket.readyState===WebSocket.OPEN)
+    if (socket.readyState===WebSocket.OPEN) {
+      // Reset the retry budget only after a full heartbeat, never on open.
+      if (state==="ready") attempt = 0;
       socket.send(JSON.stringify({type:"health",state}));
+    }
   }
   async function check(reconnect=false) {
     if (socket.readyState!==WebSocket.OPEN) return;
@@ -81,16 +102,25 @@ function bind(port,agent,steer) {
     }
   }
   socket.onopen = () => {
+    clearTimeout(handshake);
     heartbeat = setInterval(()=>check(),15000);
     socket.send(JSON.stringify({health:true,name:agent.name || agent.agent_session.agent || "Herdr agent",pane,session}));
   };
-  socket.onclose = event => {
+  // A refused connection can emit error without close in Node.
+  let ended = false;
+  const handshake = setTimeout(()=>socket.close(),5000);
+  socket.onclose = socket.onerror = event => {
+    if (ended) return;
+    ended = true;
+    clearTimeout(handshake);
     clearInterval(heartbeat);
     if (nextAgent) return bind(port,nextAgent,steer);
-    if (event.code === 1008) console.error(event.reason);
+    if (event.code===undefined || [1001,1005,1006,1011,1012,1013].includes(event.code))
+      return retry(port,agent,steer,attempt);
+    if (event.code !== 1000) console.error(event.reason);
     process.exitCode = event.code === 1000 ? 0 : 1;
   };
-  socket.onerror = () => console.error("Unable to connect to the Blue Jay preview");
+
   // Serialize submissions only. Answers can arrive in any order.
   let delivery = Promise.resolve();
   socket.onmessage = event => {
