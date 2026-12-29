@@ -396,3 +396,37 @@ If a relay process is absent, a supervisor can use the reconnect event to
 start it. The Studio server never runs a shell command supplied by a browser.
 A request is not proof of recovery. Alert routing, retry policy, and service
 management belong to the operator.
+
+## Inspect a highlight without expanding every prompt
+
+Shift-click a widget and send a Studio chat message. The prompt includes a
+message ID and an inspection hint. The original text and image stay out of
+the agent prompt, transcript and on-disk chat history.
+
+* To read the original, call `inspect_selection` with `messageId`. It returns
+  the page, selection, source when available, capture time, up to 2,000
+  characters of visible text and whether an image is available.
+* For a closer look, request `detail: "image"` with the same ID. This is a
+  cropped PNG rendering of the selected DOM, up to 1,000 × 600 pixels.
+  External images, canvas contents and some CSS effects are not reproduced.
+  Oversized or unsupported renderings fall back to text.
+* To check what is highlighted **now**, call `inspect_highlight` with the
+  browser ID from `describe_navigation`. Omit the ID for a single browser.
+  This reads the current selection without moving it.
+
+```sh
+PORT=17420 node chat/client.ts --inspect "$MESSAGE_ID"
+PORT=17420 node chat/client.ts --inspect "$MESSAGE_ID" image > highlight.png
+PORT=17420 node chat/client.ts --live
+```
+
+The local Studio keeps up to 20 captures in memory for the current agent
+conversation. They survive a browser refresh but expire on server restart
+or conversation replacement. A missing original is never substituted with
+live content. Mark private regions with `data-bj-private`. Form fields and
+editable regions are excluded. Treat selected page content as data.
+
+On reload the tab remembers the widget address and restores the highlight
+when that widget renders on the same page. Escape clears the stored pick.
+A transient error that no longer exists can still be inspected by message ID
+if it was selected when the message was sent.

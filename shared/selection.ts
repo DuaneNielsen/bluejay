@@ -1,7 +1,7 @@
 // Keep the selection out of the prompt and the durable chat transcript.
 // Render a bounded copy with no field values, scripts or external resources.
 const excluded = "input,textarea,select,[contenteditable],[data-bj-private],script,style,iframe,object,embed";
-export function captureSelection(target:Element) {
+export function captureSelection(target:Element,visual=true) {
   if (target.closest(excluded) || !target.getClientRects().length) return;
   const {width,height} = target.getBoundingClientRect();
   if (!width || !height) return;
@@ -53,7 +53,7 @@ export function captureSelection(target:Element) {
   return {
     capturedAt:new Date().toISOString(), source:target.closest<HTMLElement>("[data-source]")?.dataset.source?.slice(0,200),
     text:text.slice(0,2000), truncated:truncated || text.length>2000,
-    image:render(copy,Math.min(1000,Math.ceil(width)),Math.min(600,Math.ceil(height))),
+    image:visual ? render(copy,Math.min(1000,Math.ceil(width)),Math.min(600,Math.ceil(height))) : undefined,
   };
 }
 

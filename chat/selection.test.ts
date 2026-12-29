@@ -47,11 +47,14 @@ test("inspect the highlighted error after reload without adding it to prompts or
     await page.locator(".chat-box").waitFor();
     await insert("Changed since reload");
     await page.locator('[data-bj="save-error"][data-picked]').waitFor({timeout:3000});
+    const live = await client.callTool({name:"inspect_highlight",arguments:{}});
+    assert.equal(JSON.parse((live.content as any[])[0].text).text,"Changed since reload");
     await page.keyboard.press("Escape");
     await page.reload();
     await page.locator(".chat-box").waitFor();
     await insert("Different content");
     assert.equal(await target.getAttribute("data-picked"),null);
+    assert.equal((await client.callTool({name:"inspect_highlight",arguments:{}})).isError,true);
     const inspect = (detail:string) => client.callTool({name:"inspect_selection",arguments:{messageId:id,detail}});
     const read = await inspect("text");
     assert.equal(read.isError,undefined);
