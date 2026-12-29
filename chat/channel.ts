@@ -8,6 +8,11 @@ import {WebSocket, WebSocketServer} from "ws";
 import * as z from "zod/v4";
 import type {McpServer} from "@modelcontextprotocol/server";
 
+const capture = z.object({
+  capturedAt:z.string().datetime(),source:z.string().max(200).optional(),
+  text:z.string().max(2000),truncated:z.boolean(),image:z.string().max(160000).optional(),
+});
+const attached = z.object({selection:capture});
 const report = z.object({type:z.literal("health"),state:z.enum(["ready","unavailable"])});
 const registration = z.object({health:z.boolean().optional(),name:z.string().trim().min(1).max(80), session:z.string().min(1), pane:z.string().min(1).optional()});
 const outgoing = z.object({conversation:z.string().optional(),clientId:z.string().uuid().optional(),context:replyContext.optional(), text:z.string().trim().min(1).max(4000), page:z.string(), selected:z.string().optional()});
@@ -19,6 +24,7 @@ type Peer = z.infer<typeof registration> & {socket:WebSocket};
 // agent's backlog to a replacement adapter or retry a delivery of unknown outcome.
 export class ChatChannel {
   private peer?:Peer;
+  private selections = new Map<string,z.infer<typeof capture>>();
   private studioPort?:number;
   private health = new ChatHealth(event=>{
     if (this.studioPort) console.info(JSON.stringify({...event,port:this.studioPort}));
@@ -50,7 +56,7 @@ export class ChatChannel {
     const pending = [...this.pending.values()].filter(p=>visible(p.message)).map(p=>p.message.id);
     const conversation = this.conversation;
     const health = this.connection();
-    return {supportsReplyContext:true, conversation, channel:this.name, connected:health.connected, health, agent:this.peer?.name, pane:this.peer?.pane,
+    return {supportsInspection:!!this.studioPort,supportsReplyContext:true, conversation, channel:this.name, connected:health.connected, health, agent:this.peer?.name, pane:this.peer?.pane,
       current:pending[0], pending, messages:this.messages.filter(visible)};
   }
   private save() {
@@ -105,6 +111,20 @@ export class ChatChannel {
       description:"Read the connected Blue Jay chat channel and its pending message IDs.",
       inputSchema:z.object({}), annotations:{readOnlyHint:true},
     }, async () => result(this.snapshot()));
+    if (this.studioPort) server.registerTool("inspect_selection", {
+      description:"Inspect a Studio selection as it appeared at send time. Start with text. Request image for a cropped rendering.",
+      inputSchema:z.object({messageId:z.string().uuid(),detail:z.enum(["text","image"]).default("text")}),
+      annotations:{readOnlyHint:true},
+    }, async ({messageId,detail})=>{
+      const saved = this.selections.get(messageId);
+      const message = this.messages.find(item=>item.id===messageId);
+      if (!this.peer || !saved || !message || (detail==="image" && !saved.image))
+        return {isError:true,content:[{type:"text" as const,text:"Selection unavailable or expired."}]};
+      const {image,...info} = saved;
+      if (detail==="image" && image)
+        return {content:[{type:"image" as const,data:image,mimeType:"image/png"}]};
+      return result({...info,page:message.page,selected:message.selected,imageAvailable:!!image});
+    });
     server.registerTool("post_chat", {
       description:"Reply once to a pending Blue Jay chat message using its ID.",
       inputSchema:reply,
@@ -120,6 +140,7 @@ export class ChatChannel {
       this.peer = {...info.data,socket};
       const conversation = key(this.history?.scope ?? this.name,info.data.session);
       if (this.conversation !== conversation) {
+        this.selections.clear();
         this.conversation = conversation;
         this.messages = this.history?.load(conversation) ?? [];
       }
@@ -173,6 +194,11 @@ export class ChatChannel {
       }
       const {conversation,...request} = data.data;
       const message:Message = {...request, id:randomUUID(), from:"you", status:"Sending"};
+      const saved = this.studioPort && message.selected && attached.safeParse(input).data?.selection;
+      if (saved) {
+        this.selections.set(message.id,saved);
+        if (this.selections.size>20) this.selections.delete(this.selections.keys().next().value!);
+      }
       if (!this.history) this.recipients.set(message,socket);
       const timer = setTimeout(() => this.fail(message.id, "No reply received. Check the agent before resending."), 15 * 60_000);
       timer.unref();
@@ -181,7 +207,7 @@ export class ChatChannel {
       this.messages = this.messages.slice(-100);
       // Record before dispatch so a restart cannot erase an in-flight send.
       this.publish();
-      this.peer.socket.send(JSON.stringify({...message,channel:this.name}));
+      this.peer.socket.send(JSON.stringify({...message,channel:this.name,inspectable:saved ? true : undefined}));
     });
   }
   // Per-socket transcript. This path never joins the coding agent queue.
@@ -216,7 +242,7 @@ export class ChatChannel {
         this.history = studioHistory(studioRoot,this.name,address.port);
       }
     });
-    const sockets = new WebSocketServer({noServer:true, maxPayload:32768});
+    const sockets = new WebSocketServer({noServer:true, maxPayload:studioRoot ? 256*1024 : 32768});
     server.on("upgrade",(req,socket,head) => {
       const bridge = req.url === "/__bluejay/bridge";
       if (!bridge && req.url !== (authorize ? "/api/chat" : "/__bluejay/chat")) return;
