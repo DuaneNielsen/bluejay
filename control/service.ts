@@ -87,6 +87,10 @@ export function mcpHandler(control: BrowserControl, plugins: () => unknown[], gu
       inputSchema: z.object({ browserId: z.string().optional() }).strict(),
       annotations: { readOnlyHint: true },
     }, ({ browserId }) => result(async () => ({ plugins: plugins(), browsers: [...control.browsers.keys()], ...(browserId ? { navigation: await control.request(browserId, "describe") } : {}) })));
+    if (chat?.connection().port) server.registerTool("inspect_highlight", {
+      description:"Read visible text of the currently highlighted Studio widget. For the original at send time use inspect_selection.",
+      inputSchema:z.object({browserId:z.string().optional()}).strict(), annotations:{readOnlyHint:true},
+    }, ({browserId}) => result(()=>control.request(browserId,"highlight")));
     server.registerTool("inspect_location", {
       description: "Ask a live browser for its actual location and selection. Omit browserId only when exactly one browser is connected.",
       inputSchema: z.object({ browserId: z.string().optional() }).strict(), annotations: { readOnlyHint: true },

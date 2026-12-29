@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { captureSelection } from "./selection.ts";
 import { pointLabel } from "./pointing.ts";
 import { chatMemory } from "./chatMemory.ts";
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
@@ -55,6 +56,7 @@ const since = ref<string>();
 let synced = false;
 let receipts = false;
 let sending = "";
+let canInspect = false;
 let receiptTimer:number;
 function capture() {
   if (conversation && input.value) memory.capture(input.value);
@@ -104,6 +106,7 @@ function connect() {
       return;
     }
     receipts = studio && !!data.conversation;
+    canInspect = receipts && !!data.supportsInspection;
     if (sending && data.messages.some((m:any)=>m.clientId===sending)) sending = "";
     memory.merge(data);
     if (data.conversation && data.conversation!==conversation) {
@@ -218,7 +221,7 @@ function showOutbox() {
   state.value.messages = data.messages;
   bottom();
 }
-function dispatch({page,selected,text,context}:any, clear=false) {
+async function dispatch({page,selected,text,context}:any, clear=false) {
   if (!receipts || sending || !state.value.connected || socket.readyState!==WebSocket.OPEN) return;
   sending = crypto.randomUUID();
   const request = {page,selected,text,context,clientId:sending,conversation};
@@ -232,7 +235,14 @@ function dispatch({page,selected,text,context}:any, clear=false) {
       showOutbox();
     }
   },10000);
-  try { socket.send(JSON.stringify(request)); }
+  try {
+    const target = clear && canInspect && selected && document.querySelector(
+      '[data-picked][data-bj="'+CSS.escape(selected)+'"]');
+    const capture = target ? captureSelection(target) : undefined;
+    const selection = capture && {...capture,image:await capture.image};
+    if (sending!==request.clientId || conversation!==request.conversation) return;
+    socket.send(JSON.stringify({...request,selection}));
+  }
   catch {
     memory.reject(sending);
     sending = "";

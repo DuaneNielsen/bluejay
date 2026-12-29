@@ -48,7 +48,12 @@ export function viewer(plugin: string, pages: string[], show: (page: string) => 
     page = pages.includes(hash) ? hash : pages[0];
     await show(page);
     const [saved, key] = JSON.parse(sessionStorage.getItem(plugin + ":pick") ?? "[]");
-    point(saved === page ? find(key) : undefined);
+    // Data-backed widgets often mount after show() resolves. Keep the address
+    // until the observer can restore it, or a new pick/navigation clears it.
+    const wanted = saved === page ? key : undefined;
+    const target = find(wanted);
+    if (wanted && !target) selected = wanted;
+    else point(target);
   }
   // A component hot swap may replace the selected node without changing its key.
   new MutationObserver(() => {

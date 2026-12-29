@@ -99,13 +99,14 @@ function bind(port,agent,steer) {
     delivery = delivery.then(() => deliver(event, until)).catch(err => console.error(err.message));
   };
   async function deliver(event, until) {
-    const {id,text,page,selected,channel,context} = JSON.parse(event.data);
+    const {id,text,page,selected,channel,context,inspectable} = JSON.parse(event.data);
     const notify = (status,detail,delivery) => {
       if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({id,status,detail,delivery}));
     };
     const prompt = [
       "[BlueJay " + port + " " + id + "]",
       "Viewer: " + JSON.stringify({page,selected,channel,context}),
+      ...(inspectable ? ["Inspect the original highlight with inspect_selection(messageId, detail=text|image) or PORT="+port+" node "+JSON.stringify(cli)+" --inspect "+id] : []),
       "Reply to this viewer via post_chat with replyTo " + id + " on port " + port + ".",
       "CLI alternative: pipe your reply to PORT=" + port + " node " + JSON.stringify(cli) + " " + id,
       "For a walkthrough invitation, append --tour 'Title' 'page/widget=caption' ... to the CLI. The reply includes its own Start walkthrough button.",
