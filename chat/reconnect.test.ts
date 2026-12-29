@@ -111,3 +111,35 @@ print(json.dumps({"result":{"agent":{"name":"writer","pane_id":"old","agent_sess
     await rm(dir,{recursive:true,force:true});
   }
 });
+
+test("the bridge survives a refused connection while Studio is restarting", {timeout:15000}, async t=>{
+  const dir = await mkdtemp("/tmp/bj-refused-");
+  const cli = dir+"/agent";
+  await writeFile(cli,`#!/usr/bin/python3
+import json,sys
+from pathlib import Path
+assert sys.argv[1:]==["agent","get","old"]
+with Path(__file__).with_name("checks").open("a") as f:
+    print("checked", file=f)
+print(json.dumps({"result":{"agent":{"pane_id":"old","agent_session":{"value":"original"}}}}))
+`,{mode:0o700});
+  let server = await start("example",0);
+  const url = new URL(server.resolvedUrls!.local[0]);
+  await server.close();
+  const bridge = spawn(process.execPath,["chat/herdr/bridge.mjs",url.port],{stdio:"inherit",
+    env:{HERDR_ENV:"1",HERDR_BIN_PATH:cli,HERDR_PANE_ID:"old"}});
+  const exit = once(bridge,"exit");
+  try {
+    await t.waitFor(async()=>assert.equal(await readFile(dir+"/checks","utf8"),"checked\nchecked\n"),{timeout:5000});
+    server = await start("example",Number(url.port));
+    await t.waitFor(async()=>{
+      const res = await fetch(new URL("/__bluejay/chat/health",url));
+      assert.equal((await res.json()).state,"ready");
+    },{timeout:6000});
+  } finally {
+    bridge.kill();
+    await exit;
+    await server.close();
+    await rm(dir,{recursive:true,force:true});
+  }
+});
